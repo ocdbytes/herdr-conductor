@@ -411,7 +411,7 @@ one entry in the list `PROJECTS` of the harness.
 
 | Tool | Version |
 |---|---|
-| herdr-conductor | 0.1.0, schema version 1 |
+| herdr-conductor | 0.0.1, built from source before its release; schema version 1 |
 | Herdr | 0.9.5 |
 | Claude Code | 2.1.337, model `claude-sonnet-5-5` |
 | Codex CLI | 0.175.0, model `gpt-6.1-sol`, reasoning effort `medium` (the machine's default config) |

@@ -244,7 +244,7 @@ dependencies = [
 
 [[package]]
 name = "conductor-benchmark-harness"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "clap",
  "conductor-core",
@@ -257,7 +257,7 @@ dependencies = [
 
 [[package]]
 name = "conductor-cli"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "clap",
  "conductor-core",
@@ -269,7 +269,7 @@ dependencies = [
 
 [[package]]
 name = "conductor-core"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -279,7 +279,7 @@ dependencies = [
 
 [[package]]
 name = "conductor-db"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "conductor-core",
  "conductor-fixtures",
@@ -289,7 +289,7 @@ dependencies = [
 
 [[package]]
 name = "conductor-fixtures"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "conductor-core",
  "conductor-db",
@@ -299,7 +299,7 @@ dependencies = [
 
 [[package]]
 name = "conductor-herdr"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "conductor-core",
  "conductor-fixtures",
@@ -310,7 +310,7 @@ dependencies = [
 
 [[package]]
 name = "conductor-tui"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "conductor-core",
  "conductor-db",

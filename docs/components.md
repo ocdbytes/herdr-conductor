@@ -107,8 +107,8 @@ To release, set the version in `Cargo.toml` and in `herdr-plugin.toml`, push
 the commit, then push the tag:
 
 ```sh
-git tag v0.1.0
-git push origin v0.1.0
+git tag v0.0.1
+git push origin v0.0.1
 ```
 
 `herdr plugin install` takes the newest commit of the main branch, and the
