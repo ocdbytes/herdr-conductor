@@ -1,0 +1,79 @@
+# Herdr plugin manifest. The fields are described in
+# https://herdr.dev/docs/plugins/.
+id = "ocdbytes.conductor"
+name = "Conductor"
+version = "0.1.0"
+# Tested with Herdr 0.9.5 only. Lower it after a test on an older version.
+min_herdr_version = "0.9.5"
+description = "A shared context layer for the agents in a workspace"
+# The client talks to Herdr over a Unix socket.
+platforms = ["macos", "linux"]
+
+# Herdr runs the commands from the plugin folder.
+
+# Runs at `herdr plugin install` and at every update, each time in a new copy
+# of the repository. The script downloads the two programs of the release
+# `v<version>` for the OS and the CPU, or builds them with Cargo.
+# `herdr plugin link` does not run it: run `cargo build --release` first.
+[[build]]
+command = ["sh", "scripts/build.sh"]
+
+# Runs once when the Herdr server starts, after it has restored its workspaces
+# and panes. It closes the workspaces and members that Herdr no longer has,
+# and gives each member the terminal ID that its pane has after the restart.
+[[startup]]
+command = ["./target/release/herdr-conductor", "reconcile"]
+
+# Also at server start: replaces the copy of the program that `herdr-conductor
+# install` made, if this folder has another version. After an update of the
+# plugin, the hooks of the agents then run the new version. It does nothing
+# if herdr-conductor is not installed.
+[[startup]]
+command = ["./target/release/herdr-conductor", "refresh"]
+
+# Herdr runs the same reconcile when a pane, a tab or a workspace goes away,
+# and when a pane moves and gets a new pane ID. The database then follows at
+# once, and not only at the next session start. The reconcile reads what
+# Herdr has now, so it does not matter which event ran it, or how many run at
+# the same time. Closing a tab emits only `tab.closed`, and a moved pane only
+# `pane.moved`.
+[[events]]
+on = "pane.closed"
+command = ["./target/release/herdr-conductor", "reconcile"]
+
+[[events]]
+on = "pane.exited"
+command = ["./target/release/herdr-conductor", "reconcile"]
+
+[[events]]
+on = "pane.moved"
+command = ["./target/release/herdr-conductor", "reconcile"]
+
+[[events]]
+on = "tab.closed"
+command = ["./target/release/herdr-conductor", "reconcile"]
+
+[[events]]
+on = "workspace.closed"
+command = ["./target/release/herdr-conductor", "reconcile"]
+
+[[panes]]
+id = "ui"
+title = "Conductor"
+placement = "split"
+command = ["./target/release/herdr-conductor-tui"]
+
+# Opens the UI pane in the current workspace, or closes it when it is open.
+# `herdr-conductor install` binds a key to it: it adds this to the Herdr
+# configuration file, with the key that the user chooses.
+#
+#   [[keys.command]]
+#   key = "prefix+shift+c"
+#   type = "plugin_action"
+#   command = "ocdbytes.conductor.toggle"
+#   description = "toggle Conductor"
+[[actions]]
+id = "toggle"
+title = "Toggle Conductor"
+contexts = ["workspace"]
+command = ["./target/release/herdr-conductor-tui", "toggle"]

@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    name: fmt, clippy, test, doc (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # The platforms that `herdr-plugin.toml` names.
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v7
+      # The runner images have rustup.
+      - name: Install stable Rust
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt,clippy
+          rustup default stable
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+      - run: cargo doc --workspace --no-deps --locked
+        env:
+          RUSTDOCFLAGS: -D warnings
+      # `herdr-conductor install` finds its own program by this text. The tests
+      # run a build that is not optimised, which had the text when an
+      # optimised build did not.
+      - name: The optimised program has its marker
+        run: |
+          cargo build --release --locked -p conductor-cli
+          grep -a -q 'herdr-conductor program (plugin ocdbytes.conductor)' target/release/herdr-conductor
+
+  msrv:
+    # Keep the version the same as `rust-version` in `Cargo.toml`.
+    name: Rust 1.89 (rust-version)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Rust 1.89
+        run: |
+          rustup toolchain install 1.89 --profile minimal
+          rustup default 1.89
+      - run: cargo check --workspace --all-targets --locked

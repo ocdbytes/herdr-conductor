@@ -1,0 +1,100 @@
+# Builds the two programs for four platforms and publishes them as a GitHub
+# release when a version tag is pushed. `scripts/build.sh` downloads them at
+# `herdr plugin install`.
+#
+# A manual run builds and packs only. Use it to check the builds before a
+# tag is pushed.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  programs:
+    name: ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # One hosted runner for each OS and CPU, so nothing is cross-compiled.
+        # The Linux programs are linked statically with musl: they do not
+        # depend on the libc of the distribution.
+        include:
+          - os: macos-latest
+            target: aarch64-apple-darwin
+          - os: macos-15-intel
+            target: x86_64-apple-darwin
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-musl
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-musl
+    env:
+      # The C compiler for SQLite, which is compiled into the program.
+      CC_x86_64_unknown_linux_musl: musl-gcc
+      CC_aarch64_unknown_linux_musl: musl-gcc
+    steps:
+      - uses: actions/checkout@v7
+      - name: Read the version of the manifest
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' herdr-plugin.toml | head -n 1)
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "ARCHIVE=herdr-conductor-$version-${{ matrix.target }}.tar.gz" >> "$GITHUB_ENV"
+      # `scripts/build.sh` asks for the release `v<version of the manifest>`.
+      - name: The tag is the version of the manifest
+        if: github.ref_type == 'tag'
+        run: test "$GITHUB_REF_NAME" = "v$VERSION"
+      - name: Install stable Rust
+        run: |
+          if ! command -v rustup > /dev/null; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain none
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+            PATH="$HOME/.cargo/bin:$PATH"
+          fi
+          rustup toolchain install stable --profile minimal --target ${{ matrix.target }}
+          rustup default stable
+      - name: Install the C compiler for musl
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install --yes musl-tools
+      - run: cargo build --release --locked --target ${{ matrix.target }} -p conductor-cli -p conductor-tui
+      - name: Pack
+        run: |
+          tar -czf "$ARCHIVE" -C "target/${{ matrix.target }}/release" herdr-conductor herdr-conductor-tui
+          (sha256sum "$ARCHIVE" || shasum -a 256 "$ARCHIVE") > "$ARCHIVE.sha256"
+          cat "$ARCHIVE.sha256"
+      - name: Publish
+        if: github.ref_type == 'tag'
+        run: |
+          # The four jobs run at the same time: one of them creates the release.
+          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 \
+            || gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes \
+            || gh release view "$GITHUB_REF_NAME" > /dev/null
+          gh release upload "$GITHUB_REF_NAME" "$ARCHIVE" "$ARCHIVE.sha256" --clobber
+
+  # Runs the build command of the plugin as `herdr plugin install` does, and
+  # checks that it took the published programs.
+  install:
+    name: install on ${{ matrix.os }}
+    if: github.ref_type == 'tag'
+    needs: programs
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15-intel, ubuntu-latest, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@v7
+      - run: sh scripts/build.sh
+      - name: The programs were downloaded and run
+        run: |
+          # A build from source leaves more than the two programs.
+          test "$(ls -A target/release | tr '\n' ' ')" = "herdr-conductor herdr-conductor-tui "
+          target/release/herdr-conductor -V

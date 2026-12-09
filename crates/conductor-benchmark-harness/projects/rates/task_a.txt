@@ -1,0 +1,7 @@
+Work in fx/cache.py only. Write a cache with a time limit: a value that was stored is given back until its time limit is over, and after that it is gone.
+
+The time must come from a clock that the caller passes in: a function without arguments that returns seconds as a float. Never read `time.time()` yourself, so that a test can control the time.
+
+You design the class or the functions, how the time limit is set, and what a miss looks like.
+
+Another agent writes fx/rates.py at the same time, in its own checkout of this repository. It keeps exchange rates in your cache, and the two checkouts are merged afterwards. Do not write fx/rates.py.

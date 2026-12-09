@@ -1,0 +1,24 @@
+[package]
+name = "conductor-benchmark-harness"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+# Measurements of herdr-conductor. Not a part of the plugin.
+[[bin]]
+name = "herdr-conductor-benchmark"
+path = "src/main.rs"
+
+[dependencies]
+clap.workspace = true
+conductor-core.workspace = true
+conductor-db.workspace = true
+conductor-fixtures.workspace = true
+conductor-herdr.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

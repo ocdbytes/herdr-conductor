@@ -1,0 +1,25 @@
+[package]
+name = "conductor-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+# The command that agents and agent hooks run.
+[[bin]]
+name = "herdr-conductor"
+path = "src/main.rs"
+
+[dependencies]
+clap.workspace = true
+conductor-core.workspace = true
+conductor-db.workspace = true
+conductor-herdr.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+conductor-fixtures.workspace = true
+
+[lints]
+workspace = true

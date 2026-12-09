@@ -1,0 +1,3 @@
+Work in billing/invoice.py only. Add `invoice_total(lines, currency)`. `lines` is a list of `(description, unit_price_cents, quantity)`. It returns the total as an amount of money, of the type that billing/money.py provides. An invoice without lines has the total zero.
+
+Another agent writes that type at the same time, in its own checkout of this repository: it does not use float, and `str()` of an amount gives text like `12.34 EUR`. The two checkouts are merged afterwards. Do not change billing/money.py.

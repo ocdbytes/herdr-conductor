@@ -1,0 +1,5 @@
+Work in tool/cli.py only. Write `main(argv)`. It prints with `print` and returns the exit code.
+
+`main(["get", path, name])` loads the configuration file at `path`, prints the value that has the dotted name `name`, such as `server.port`, and returns 0. If the name is not in the configuration, it prints `missing: <name>` and returns 2. If the file is refused, it prints `invalid: <path>` and returns 3.
+
+Loading a file and looking up a name belong to tool/config.py. Another agent writes it at the same time, in its own checkout of this repository, and the two checkouts are merged afterwards. Files are JSON in two versions: version 1 is flat, with `port` and `host`; version 2 has `server.port`, `server.host` and `debug`; a version 1 file is read as the version 2 file with the same values. A file with another version, or one that is not valid JSON, is refused. Do not read or parse the file yourself, and do not change tool/config.py.

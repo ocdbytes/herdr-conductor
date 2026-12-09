@@ -1,0 +1,7 @@
+Work in tool/config.py only. Write the loader of configuration files.
+
+A file is JSON. A version 1 file looks like `{"version": 1, "port": 8080, "host": "localhost"}`. A version 2 file looks like `{"version": 2, "server": {"port": 8080, "host": "localhost"}, "debug": false}`. A version 1 file is read as if it were the version 2 file with the same values and `debug` false. A file with another version, or one that is not valid JSON, is refused.
+
+You design the function that loads a file, the object that it returns, how a value is looked up by a dotted name such as `server.port`, and how the two kinds of error are reported: a name that is not in the configuration, and a file that is refused.
+
+Another agent writes the command line in tool/cli.py at the same time, in its own checkout of this repository. It uses your loader, and the two checkouts are merged afterwards. Do not write tool/cli.py.

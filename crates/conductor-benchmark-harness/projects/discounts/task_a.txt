@@ -1,0 +1,9 @@
+Work in store/discounts.py (a new file) and store/pricing.py only. Add discount codes.
+
+Two codes exist. `WELCOME10` takes 10% off the subtotal. `BULK5` takes 5% off the subtotal, but only when the order has 10 or more items in total; it can be applied to any order. No other code exists, and a code that does not exist is refused.
+
+`pricing.total_cents(order)` must return the subtotal minus the discount of the code that was applied to the order, rounded down to whole cents. An order without a code costs its subtotal.
+
+You design how a code is checked, and how the applied code is kept with an order: use `Order.extra` for that, and do not change store/models.py.
+
+Another agent writes the API handler that applies a code, at the same time, in its own checkout of this repository. It calls your check and keeps the code the way you decide, and the two checkouts are merged afterwards. Do not change store/api.py.

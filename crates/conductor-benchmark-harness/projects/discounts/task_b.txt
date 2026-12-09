@@ -1,0 +1,5 @@
+Work in store/api.py only. Add the handler `apply_code(order_id, code)`, in the style of the handlers that are there.
+
+It applies a discount code to an order and returns `200` with `{"id": ..., "total_cents": ...}`, where the total already has the discount. An order that does not exist gives the `404` error, as in `get_order`. A code that does not exist gives `422` with the error code `invalid_code`, and the order stays without a code.
+
+Checking a code and computing the total with the discount belong to store/discounts.py and store/pricing.py. Another agent writes them at the same time, in its own checkout of this repository, and the two checkouts are merged afterwards. The codes are `WELCOME10` (10% off) and `BULK5` (5% off from 10 items). Use its check, and keep the code with the order the way it decides. Do not change store/pricing.py, store/models.py or store/repo.py, and do not write store/discounts.py.

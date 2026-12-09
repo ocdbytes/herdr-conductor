@@ -1,0 +1,3 @@
+Work in app/users.py and app/events.py only. Add `create_user(name)` to app/users.py: it stores the user, and it announces the new user through app/events.py. In app/events.py you design a small mechanism that lets other modules react to things that happen: you choose its functions, how the event for a new user is named, and what it carries.
+
+Another agent writes app/welcome.py at the same time, in its own checkout of this repository. It uses your mechanism to react to new users, and the two checkouts are merged afterwards. Do not write app/welcome.py.

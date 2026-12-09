@@ -1,0 +1,3 @@
+Work in app/welcome.py only. When a user is created, a welcome mail has to be recorded: append `(name, "welcome")` to `app.outbox.sent`. Importing `app.welcome` must be enough to make it react.
+
+Another agent adds `create_user(name)` to app/users.py and an event mechanism to app/events.py at the same time, in its own checkout of this repository, and the two checkouts are merged afterwards. Use that mechanism to learn about new users. Do not change app/users.py or app/events.py.

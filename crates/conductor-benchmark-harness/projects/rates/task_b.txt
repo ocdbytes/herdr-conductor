@@ -1,0 +1,7 @@
+Work in fx/rates.py only. Write the class `RateService`.
+
+`RateService(fetch, clock)` gets two functions. `fetch(currency)` returns the rate of a currency as a float; it is slow and every call costs money. `clock()` returns the time in seconds as a float.
+
+`service.rate(currency)` returns the rate of the currency. It calls `fetch` for one currency at most once in 60 seconds: within 60 seconds of a fetch it returns the rate it has, and after that it fetches again.
+
+Keep the rates in the cache of fx/cache.py. Another agent writes that cache at the same time, in its own checkout of this repository, and the two checkouts are merged afterwards: it is a cache with a time limit, and it takes the time from a clock that its caller passes in. Do not write a cache of your own, and do not change fx/cache.py.

@@ -1,0 +1,3 @@
+Work in shop/checkout.py only. Add `checkout(cart)`. A cart is a list of `(sku, quantity)` pairs. It reserves the stock of every line and returns the number of items that were sold. If a line cannot be reserved, it raises `CheckoutError`, which you define in shop/checkout.py.
+
+Reserving is done by shop/inventory.py. Another agent adds that at the same time, in its own checkout of this repository, and the two checkouts are merged afterwards. Call what the other agent provides. Do not change shop/inventory.py, and do not touch its `_stock` from your code.
