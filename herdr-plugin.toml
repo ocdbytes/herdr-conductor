@@ -2,7 +2,7 @@
 # https://herdr.dev/docs/plugins/.
 id = "ocdbytes.conductor"
 name = "Conductor"
-version = "0.0.1"
+version = "0.0.2"
 # Tested with Herdr 0.9.5 only. Lower it after a test on an older version.
 min_herdr_version = "0.9.5"
 description = "A shared context layer for the agents in a workspace"
