@@ -93,7 +93,7 @@ impl Environment {
         match self.variable(HERDR_CONFIG) {
             Some(file) => file.to_path_buf(),
             None => CONFIG_HOME
-                .resolve(self.variable(CONFIG_HOME.variable()), &self.home)
+                .resolve(self.variable(CONFIG_HOME.variable), &self.home)
                 .join("herdr/config.toml"),
         }
     }
@@ -426,7 +426,7 @@ fn plan_agent(
 ) -> Result<(), Error> {
     let harness = kind.harness();
     let dir = harness.config_dir();
-    let dir = dir.resolve(environment.variable(dir.variable()), &environment.home);
+    let dir = dir.resolve(environment.variable(dir.variable), &environment.home);
     let first = plan.changes.len();
     if !dir.is_dir() {
         let reason = format!("no settings folder at {}", dir.display());
@@ -446,7 +446,7 @@ fn plan_agent(
                 .map(|hook| {
                     format!(
                         "hooks.{}: {}",
-                        hook.event(),
+                        hook.event,
                         hook.command_line(&program, kind)
                     )
                 })
@@ -626,22 +626,27 @@ impl Plan {
                 change.lines.clone(),
             )
         };
-        let mut report = Report::new(is_done).with_key(self.key.clone());
-        for part in &self.parts {
-            let changes = self.changes.get(part.changes.clone()).unwrap_or_default();
-            let mut listed = Part::new(part.name.as_str()).with_state(part.state.clone());
-            for change in changes {
-                listed = listed.with_file(file(change));
-            }
-            report = report.with_part(listed);
+        let parts = self.parts.iter().map(|part| Part {
+            name: part.name.clone(),
+            files: self
+                .changes
+                .get(part.changes.clone())
+                .unwrap_or_default()
+                .iter()
+                .map(file)
+                .collect(),
+            state: part.state.clone(),
+        });
+        Report {
+            is_done,
+            parts: parts.collect(),
+            key: self.key.clone(),
+            key_file: self
+                .key_change
+                .and_then(|index| self.changes.get(index))
+                .map(file),
+            notes: self.notes.clone(),
         }
-        if let Some(change) = self.key_change.and_then(|index| self.changes.get(index)) {
-            report = report.with_key_file(file(change));
-        }
-        for note in &self.notes {
-            report = report.with_note(note.as_str());
-        }
-        report
     }
 
     /// Returns the changes as text for the user: each file, and under it

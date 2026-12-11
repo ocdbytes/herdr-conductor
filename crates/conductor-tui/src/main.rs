@@ -106,7 +106,7 @@ fn run(
         // The user can move the pane to another workspace.
         let workspace = client.pane_get(pane).map_or_else(
             |_| launch_workspace.clone(),
-            |pane| pane.workspace_id().clone(),
+            |pane| pane.workspace_id.clone(),
         );
         let contents = Contents::read(client, database, &workspace, app.bucket_with_turns());
         let name = contents

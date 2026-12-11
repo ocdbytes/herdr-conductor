@@ -389,9 +389,9 @@ fn is_member(connection: &Connection, agent: &NewMember<'_>) -> rusqlite::Result
         "SELECT EXISTS (SELECT 1 FROM member
                         WHERE session_id = ?1 OR terminal_id = ?2 OR pane_id = ?3)",
         (
-            agent.session_id().map(SessionId::as_str),
-            agent.terminal_id().as_str(),
-            agent.pane_id().as_str(),
+            agent.session_id.map(SessionId::as_str),
+            agent.terminal_id.as_str(),
+            agent.pane_id.as_str(),
         ),
         |row| row.get(0),
     )

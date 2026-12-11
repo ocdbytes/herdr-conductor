@@ -56,7 +56,7 @@ pub(crate) fn open_workspace(
     connection
         .query_row(
             "SELECT id FROM workspace WHERE herdr_id = ?1",
-            [workspace.herdr_id().as_str()],
+            [workspace.herdr_id.as_str()],
             |row| row.get(0),
         )
         .optional()
@@ -71,9 +71,9 @@ pub(crate) fn insert_workspace(
     connection.execute(
         "INSERT INTO workspace (herdr_id, folder, label, opened_at) VALUES (?1, ?2, ?3, ?4)",
         (
-            workspace.herdr_id().as_str(),
-            workspace.folder(),
-            workspace.label(),
+            workspace.herdr_id.as_str(),
+            workspace.folder,
+            workspace.label,
             now.as_unix_millis(),
         ),
     )?;

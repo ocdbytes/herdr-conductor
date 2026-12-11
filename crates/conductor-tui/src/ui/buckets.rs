@@ -5,7 +5,6 @@
 use conductor_core::agent::{AgentKind, HOOKS};
 use conductor_core::id::PaneId;
 use conductor_core::member::Member;
-use conductor_herdr::Agent;
 use ratatui::Frame;
 use ratatui::layout::{Margin, Rect};
 use ratatui::style::Style;
@@ -123,7 +122,7 @@ pub(super) fn draw_buckets(
 /// folder waits for the user. While one waits, the notice above says so,
 /// and no agent joins a bucket by itself.
 pub(super) fn is_new(contents: &Contents) -> bool {
-    contents.items().is_empty() && contents.archived().is_empty()
+    contents.items().is_empty() && contents.archived.is_empty()
 }
 
 /// Returns the steps of the set-up for a workspace without buckets and
@@ -257,20 +256,20 @@ fn sections(
         let is_selected = index == cursor;
         match item {
             Item::Bucket(bucket) => {
-                let from = if bucket.workspace() == Some(contents.workspace()) {
+                let from = if bucket.workspace.as_ref() == Some(&contents.workspace) {
                     ""
                 } else {
                     " \u{b7} from another workspace"
                 };
                 let facts = format!("{}{from}", bucket_facts(contents, bucket));
-                let mut lines = vec![columns.head(bucket.name(), &facts, is_selected)];
+                let mut lines = vec![columns.head(&bucket.name, &facts, is_selected)];
                 lines.extend(
                     bucket
-                        .members()
+                        .members
                         .iter()
                         .map(|member| member_row(contents, member, columns, false)),
                 );
-                if bucket.members().is_empty() {
+                if bucket.members.is_empty() {
                     lines.push(Line::from(Span::styled("   no agents yet", theme::DIM)));
                 }
                 sections.push(Section {
@@ -287,10 +286,10 @@ fn sections(
                 }
                 others.lines.push(columns.row(
                     is_selected,
-                    agent.kind().unwrap_or(MISSING),
-                    agent.title().unwrap_or(MISSING),
-                    agent.status(),
-                    agent.pane_id().as_str(),
+                    agent.kind.as_deref().unwrap_or(MISSING),
+                    agent.title.as_deref().unwrap_or(MISSING),
+                    &agent.status,
+                    agent.pane_id.as_str(),
                 ));
             }
         }
@@ -309,18 +308,23 @@ pub(super) fn member_row(
     columns: &Columns,
     is_selected: bool,
 ) -> Line<'static> {
-    let ids = member.ids();
-    let agent = ids.pane_id().and_then(|pane| contents.agent_in(pane));
-    let status = match ids.pane_id() {
+    let ids = &member.ids;
+    let agent = ids
+        .pane_id
+        .as_ref()
+        .and_then(|pane| contents.agent_in(pane));
+    let status = match ids.pane_id.as_ref() {
         None => "no pane",
-        Some(_) => agent.map_or("no agent", Agent::status),
+        Some(_) => agent.map_or("no agent", |agent| &agent.status),
     };
     columns.row(
         is_selected,
-        member.kind().as_str(),
-        agent.and_then(Agent::title).unwrap_or(MISSING),
+        member.kind.as_str(),
+        agent
+            .and_then(|agent| agent.title.as_deref())
+            .unwrap_or(MISSING),
         status,
-        ids.pane_id().map_or(MISSING, PaneId::as_str),
+        ids.pane_id.as_ref().map_or(MISSING, PaneId::as_str),
     )
 }
 
@@ -352,13 +356,13 @@ impl Columns {
             .iter()
             .map(|item| match item {
                 Item::Bucket(bucket) => bucket
-                    .members()
+                    .members
                     .iter()
-                    .filter_map(|member| contents.agent_in(member.ids().pane_id()?))
-                    .map(|agent| chars(agent.title()))
+                    .filter_map(|member| contents.agent_in(member.ids.pane_id.as_ref()?))
+                    .map(|agent| chars(agent.title.as_deref()))
                     .max()
                     .unwrap_or(0),
-                Item::Agent(agent) => chars(agent.title()),
+                Item::Agent(agent) => chars(agent.title.as_deref()),
             })
             .max()
             .unwrap_or(0);

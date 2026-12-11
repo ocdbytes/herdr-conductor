@@ -176,7 +176,7 @@ impl MockClient {
     /// [`Client::plugin_pane_close`] accepts it.
     #[must_use]
     pub fn with_plugin_pane(mut self, pane: Pane) -> Self {
-        self.plugin_panes.push(pane.pane_id().clone());
+        self.plugin_panes.push(pane.pane_id.clone());
         self.panes.push(pane);
         self
     }
@@ -229,7 +229,7 @@ impl Client for MockClient {
             .map_or(pane, |(_, current)| current);
         self.panes
             .iter()
-            .find(|known| known.pane_id() == current)
+            .find(|known| &known.pane_id == current)
             .cloned()
             .ok_or_else(|| Error::api("pane_not_found", format!("pane {pane} not found")))
     }
@@ -238,7 +238,7 @@ impl Client for MockClient {
         self.record(Call::WorkspaceGet(workspace.clone()));
         self.workspaces
             .iter()
-            .find(|known| known.workspace_id() == workspace)
+            .find(|known| &known.workspace_id == workspace)
             .cloned()
             .ok_or_else(|| {
                 Error::api(

@@ -77,9 +77,9 @@ fn create(db: &mut TempDatabase, name: &str) -> BucketId {
     let buckets = db.database().buckets().unwrap();
     buckets
         .iter()
-        .find(|bucket| bucket.name() == name)
+        .find(|bucket| bucket.name == name)
         .unwrap()
-        .id()
+        .id
 }
 
 /// Adds `agent` to `bucket` at time 20.

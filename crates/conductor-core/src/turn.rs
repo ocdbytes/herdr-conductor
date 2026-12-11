@@ -24,11 +24,19 @@ impl TurnId {
 /// that the member wrote in the turn.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Turn {
-    id: TurnId,
-    member: Member,
-    message: Option<String>,
-    ended_at: Timestamp,
-    entries: Vec<Entry>,
+    /// The ID of the turn.
+    pub id: TurnId,
+    /// The member whose turn it is.
+    pub member: Member,
+    /// The final message of the turn, as the agent wrote it. It is
+    /// empty if the agent gave none, and `None` once it was removed: by the
+    /// user, or because the turn is older than [`Turn::MESSAGE_DAYS`] days.
+    pub message: Option<String>,
+    /// The time at which the turn ended.
+    pub ended_at: Timestamp,
+    /// The entries that the member wrote in the turn, oldest first.
+    /// An entry that was closed since then is among them.
+    pub entries: Vec<Entry>,
 }
 
 impl Turn {
@@ -59,33 +67,5 @@ impl Turn {
     pub fn oldest_message(now: Timestamp) -> Timestamp {
         let kept = Self::MESSAGE_DAYS * 24 * 60 * 60 * 1000;
         Timestamp::from_unix_millis(now.as_unix_millis().saturating_sub(kept))
-    }
-
-    /// Returns the ID of the turn.
-    pub fn id(&self) -> TurnId {
-        self.id
-    }
-
-    /// Returns the member whose turn it is.
-    pub fn member(&self) -> &Member {
-        &self.member
-    }
-
-    /// Returns the final message of the turn, as the agent wrote it. It is
-    /// empty if the agent gave none, and `None` once it was removed: by the
-    /// user, or because the turn is older than [`Turn::MESSAGE_DAYS`] days.
-    pub fn message(&self) -> Option<&str> {
-        self.message.as_deref()
-    }
-
-    /// Returns the time at which the turn ended.
-    pub fn ended_at(&self) -> Timestamp {
-        self.ended_at
-    }
-
-    /// Returns the entries that the member wrote in the turn, oldest first.
-    /// An entry that was closed since then is among them.
-    pub fn entries(&self) -> &[Entry] {
-        &self.entries
     }
 }

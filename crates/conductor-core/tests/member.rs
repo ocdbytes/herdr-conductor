@@ -59,13 +59,15 @@ fn allocate(start: &Start, members: &[MemberIds]) -> Allocation {
     let session_id = session(start.session);
     let outer = start.outer.map(session);
     let herdr = start.herdr.map(session);
-    Arrival::new(
-        NewMember::new(&pane, &terminal, Some(&session_id), start.kind),
-        start.source,
-    )
-    .with_subagent(start.subagent)
-    .with_outer_session(outer.as_ref())
-    .with_herdr_session(herdr.as_ref())
+    Arrival {
+        subagent: start.subagent,
+        outer_session: outer.as_ref(),
+        herdr_session: herdr.as_ref(),
+        ..Arrival::new(
+            NewMember::new(&pane, &terminal, Some(&session_id), start.kind),
+            start.source,
+        )
+    }
     .allocate(members)
 }
 
@@ -284,7 +286,10 @@ fn agent_without_a_known_session_is_found_by_its_terminal_only() {
     let terminal = TerminalId::new("term_1").unwrap();
     let agent = NewMember::new(&pane, &terminal, None, AgentKind::Claude);
     let herdr_session = session("a");
-    let arrival = Arrival::new(agent, Source::Other).with_herdr_session(Some(&herdr_session));
+    let arrival = Arrival {
+        herdr_session: Some(&herdr_session),
+        ..Arrival::new(agent, Source::Other)
+    };
 
     // No session to compare, so no sign of a side session.
     assert!(!arrival.is_side_session());

@@ -23,17 +23,17 @@ fn session_start_of_claude_code_is_read() {
         .unwrap();
 
     assert_eq!(
-        input.session_id().as_str(),
+        input.session_id.as_str(),
         "dd9b1ec0-63ca-4d14-b5c9-1a6f9802d466"
     );
-    assert_eq!(input.cwd(), Path::new("/repo"));
+    assert_eq!(input.cwd, Path::new("/repo"));
 }
 
 #[test]
 fn session_start_in_a_subagent_is_marked() {
     let is_subagent = |field: &str| {
         let input = format!(r#"{{"session_id":"s1","cwd":"/repo"{field}}}"#);
-        claude().session_start(&input).unwrap().is_subagent()
+        claude().session_start(&input).unwrap().subagent
     };
 
     assert!(is_subagent(r#","agent_id":"agent-7""#));
@@ -54,7 +54,7 @@ fn tool_input(tool: &str, tool_input: &str) -> String {
 fn tool_that_reads_or_changes_a_file_is_read_with_the_file() {
     let access = |tool: &str| {
         let input = tool_input(tool, r#"{"file_path":"/repo/src/lex.rs","content":"x"}"#);
-        claude().tool_use(&input).unwrap().accesses().to_vec()
+        claude().tool_use(&input).unwrap().accesses.to_vec()
     };
     let file = Path::new("/repo/src/lex.rs").to_path_buf();
 
@@ -74,8 +74,8 @@ fn tool_that_names_no_file_has_no_access() {
 
     for input in [bash.as_str(), grep.as_str(), other.as_str(), no_input] {
         let tool_use = claude().tool_use(input).unwrap();
-        assert_eq!(tool_use.accesses(), [], "{input}");
-        assert_eq!(tool_use.session_id().as_str(), "session-1");
+        assert_eq!(tool_use.accesses, [], "{input}");
+        assert_eq!(tool_use.session_id.as_str(), "session-1");
     }
 }
 
@@ -86,7 +86,7 @@ fn relative_file_is_relative_to_the_working_directory() {
     let tool_use = claude().tool_use(&input).unwrap();
 
     let file = Path::new("/repo/src/lex.rs").to_path_buf();
-    assert_eq!(tool_use.accesses(), [Access::Read(file)]);
+    assert_eq!(tool_use.accesses, [Access::Read(file)]);
 }
 
 #[test]
@@ -95,12 +95,12 @@ fn tool_use_in_a_subagent_has_the_id_of_the_subagent() {
     let subagent = main.replacen('{', r#"{"agent_id":"agent-7","agent_type":"Explore","#, 1);
     let empty = main.replacen('{', r#"{"agent_id":"","#, 1);
 
-    assert_eq!(claude().tool_use(&main).unwrap().agent_id(), None);
+    assert_eq!(claude().tool_use(&main).unwrap().agent_id.as_deref(), None);
     assert_eq!(
-        claude().tool_use(&subagent).unwrap().agent_id(),
+        claude().tool_use(&subagent).unwrap().agent_id.as_deref(),
         Some("agent-7")
     );
-    assert_eq!(claude().tool_use(&empty).unwrap().agent_id(), None);
+    assert_eq!(claude().tool_use(&empty).unwrap().agent_id.as_deref(), None);
 }
 
 #[test]
@@ -123,8 +123,8 @@ fn turn_end_is_read_with_the_final_message() {
         )
         .unwrap();
 
-    assert_eq!(turn.session_id().as_str(), "session-1");
-    assert_eq!(turn.message(), "Done.\n\n`parse()` returns a `Result` now.");
+    assert_eq!(turn.session_id.as_str(), "session-1");
+    assert_eq!(turn.message, "Done.\n\n`parse()` returns a `Result` now.");
 }
 
 #[test]

@@ -8,7 +8,10 @@ const PLUGIN_ID: &str = "ocdbytes.conductor";
 
 /// Returns a pane whose program has set `terminal_title`.
 fn pane(id: &str, terminal_title: &str) -> Pane {
-    herdr::pane(id, "term_1").with_terminal_title(terminal_title)
+    Pane {
+        terminal_title: Some(terminal_title.to_owned()),
+        ..herdr::pane(id, "term_1")
+    }
 }
 
 /// Runs `toggle` with the focus on `w1:p1` and returns the calls of `herdr`.

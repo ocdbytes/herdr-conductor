@@ -57,7 +57,7 @@ impl Pending {
         self.files.push(file);
         self.changes_covered |= changes_file;
         for entry in covering {
-            if !self.covering.iter().any(|known| known.id() == entry.id()) {
+            if !self.covering.iter().any(|known| known.id == entry.id) {
                 self.covering.push(entry);
             }
         }
@@ -105,7 +105,7 @@ impl Pending {
         let (mut head, mut titles) = (String::new(), Vec::new());
         if let Some(briefing) = &self.briefing {
             let (text, listed) = briefing.text(program, head_limit);
-            (head, titles) = (text, ids(&briefing.entries()[..listed]));
+            (head, titles) = (text, ids(&briefing.entries[..listed]));
         } else if !stops && !self.news.is_empty() {
             let (text, listed) = news_text(&self.news, program, head_limit);
             (head, titles) = (text, ids(&self.news[..listed]));
@@ -140,10 +140,14 @@ impl Pending {
 /// it. [`Pending::compose`] makes it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Notice {
-    text: String,
-    stops: bool,
-    titles: Vec<EntryId>,
-    entries: Vec<EntryId>,
+    /// What the agent is told.
+    pub text: String,
+    /// Whether the tool call is stopped.
+    pub stops: bool,
+    /// The entries whose title lines the text has.
+    pub titles: Vec<EntryId>,
+    /// The entries that the text has in full.
+    pub entries: Vec<EntryId>,
 }
 
 impl Notice {
@@ -155,21 +159,11 @@ impl Notice {
             ToolAnswer::Inform(&self.text)
         }
     }
-
-    /// Returns the entries whose title lines the text has.
-    pub fn titles(&self) -> &[EntryId] {
-        &self.titles
-    }
-
-    /// Returns the entries that the text has in full.
-    pub fn entries(&self) -> &[EntryId] {
-        &self.entries
-    }
 }
 
 /// Returns the IDs of `entries`.
 fn ids(entries: &[Entry]) -> Vec<EntryId> {
-    entries.iter().map(Entry::id).collect()
+    entries.iter().map(|entry| entry.id).collect()
 }
 
 /// Returns the text for an agent that is about to read or to change

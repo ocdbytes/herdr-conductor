@@ -253,7 +253,7 @@ impl App {
                 *cursor = (*cursor).min(contents.buckets().count());
             }
             Some(Dialog::Reattach { cursor, .. }) => {
-                *cursor = (*cursor).min(last(contents.archived().len()));
+                *cursor = (*cursor).min(last(contents.archived.len()));
             }
             _ => {}
         }
@@ -376,7 +376,7 @@ impl App {
                 let mut io = Io {
                     herdr,
                     database,
-                    workspace: contents.workspace(),
+                    workspace: &contents.workspace,
                     now,
                 };
                 let step = match &mut dialog {
@@ -392,13 +392,13 @@ impl App {
                         error,
                     } => choose_step(key, agent, cursor, error, contents, &mut io),
                     Dialog::Reattach { cursor, error } => {
-                        let archived = contents.archived();
+                        let archived = &contents.archived;
                         match (key.code, archived.get(*cursor)) {
                             (KeyCode::Char('d'), Some(bucket)) => {
                                 Step::Open(Box::new(Dialog::Confirm {
                                     action: Action::DismissBucket {
-                                        bucket: bucket.id(),
-                                        name: bucket.name().to_owned(),
+                                        bucket: bucket.id,
+                                        name: bucket.name.to_owned(),
                                     },
                                 }))
                             }
@@ -435,7 +435,7 @@ impl App {
                         error,
                     } => match key.code {
                         KeyCode::Enter => {
-                            let folder = contents.folder();
+                            let folder = contents.folder.as_deref();
                             match write_doc(*bucket, *replaces, values, folder, &mut io) {
                                 Ok(message) => Step::Done(message),
                                 Err(reason) => {
@@ -448,9 +448,9 @@ impl App {
                     },
                     Dialog::Entry { scroll, .. } => text_step(key, scroll),
                     Dialog::Turn { turn, scroll } => match key.code {
-                        KeyCode::Char('d') if turn.message().is_some() => {
+                        KeyCode::Char('d') if turn.message.is_some() => {
                             Step::Open(Box::new(Dialog::Confirm {
-                                action: Action::RemoveMessage { turn: turn.id() },
+                                action: Action::RemoveMessage { turn: turn.id },
                             }))
                         }
                         _ => text_step(key, scroll),
@@ -465,11 +465,11 @@ impl App {
                         scroll,
                     } => {
                         // The changes are not made yet.
-                        let planned = report.as_ref().ok().filter(|report| !report.is_done());
+                        let planned = report.as_ref().ok().filter(|report| !report.is_done);
                         let has_changes = planned.is_some_and(|report| !report.is_empty());
                         // The box has a field for the key of the pane.
                         let has_field = planned
-                            .is_some_and(|report| !matches!(report.key(), KeyState::Kept { .. }));
+                            .is_some_and(|report| !matches!(report.key, KeyState::Kept { .. }));
                         let typed = typed(key).filter(|character| !character.is_whitespace());
                         match key.code {
                             // The box stays until the caller has the result.

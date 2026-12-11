@@ -12,7 +12,7 @@
 //! // The processes of a Herdr pane find the socket in `HERDR_SOCKET_PATH`.
 //! let client = SocketClient::new("/path/to/herdr.sock");
 //! for agent in client.agent_list()? {
-//!     println!("{} {}", agent.pane_id(), agent.status());
+//!     println!("{} {}", agent.pane_id, agent.status);
 //! }
 //! # Ok::<(), conductor_herdr::Error>(())
 //! ```
@@ -126,10 +126,12 @@ pub fn with_snapshot<T>(
     let workspaces = client.workspace_list()?;
     let panes: Vec<LivePane<'_>> = panes
         .iter()
-        .map(|pane| LivePane::new(pane.pane_id(), pane.terminal_id()))
+        .map(|pane| LivePane::new(&pane.pane_id, &pane.terminal_id))
         .collect();
-    let workspaces: Vec<&HerdrWorkspaceId> =
-        workspaces.iter().map(Workspace::workspace_id).collect();
+    let workspaces: Vec<&HerdrWorkspaceId> = workspaces
+        .iter()
+        .map(|workspace| &workspace.workspace_id)
+        .collect();
     Ok(use_snapshot(&Snapshot::new(&panes, &workspaces)))
 }
 
@@ -266,33 +268,43 @@ impl Client for SocketClient {
 /// An agent as `agent.list` reports it. Herdr names it `AgentInfo`.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct Agent {
-    pane_id: PaneId,
-    terminal_id: TerminalId,
-    workspace_id: HerdrWorkspaceId,
+    /// The current ID of the pane that the agent runs in.
+    ///
+    /// After a pane was moved to another workspace, this differs from the
+    /// `HERDR_PANE_ID` that the processes of the pane still see.
+    pub pane_id: PaneId,
+    /// The ID of the terminal behind the pane.
+    pub terminal_id: TerminalId,
+    /// The ID of the workspace that holds the pane.
+    pub workspace_id: HerdrWorkspaceId,
+    /// Herdr's label for the kind of agent, if Herdr reports one.
     #[serde(rename = "agent")]
-    kind: Option<String>,
+    pub kind: Option<String>,
+    /// The agent's state as Herdr names it, such as `idle` or
+    /// `working`.
     #[serde(rename = "agent_status")]
-    status: String,
+    pub status: String,
+    /// The agent's own session ID, if Herdr has learned it from the
+    /// agent's hooks.
     #[serde(
         rename = "agent_session",
         default,
         deserialize_with = "wire::session_value"
     )]
-    session_id: Option<SessionId>,
+    pub session_id: Option<SessionId>,
     /// The terminal title without the status mark of an agent at its start.
     #[serde(
         rename = "terminal_title_stripped",
         default,
         deserialize_with = "wire::non_blank"
     )]
-    title: Option<String>,
+    pub title: Option<String>,
 }
 
 impl Agent {
     /// Creates an agent from the values that Herdr reports for every agent.
     ///
-    /// The `with_` methods set the kind, the session and the working
-    /// directory.
+    /// The other fields start empty.
     pub fn new(
         pane_id: PaneId,
         terminal_id: TerminalId,
@@ -309,82 +321,32 @@ impl Agent {
             title: None,
         }
     }
-
-    /// Sets the title that the agent has set for its terminal.
-    #[must_use]
-    pub fn with_title(mut self, title: impl Into<String>) -> Self {
-        self.title = Some(title.into());
-        self
-    }
-
-    /// Returns the title that the agent has set for its terminal, without
-    /// the status mark that Herdr removes from its start. An agent can show
-    /// the name of its session there.
-    pub fn title(&self) -> Option<&str> {
-        self.title.as_deref()
-    }
-
-    /// Sets Herdr's label for the kind of agent.
-    #[must_use]
-    pub fn with_kind(mut self, kind: impl Into<String>) -> Self {
-        self.kind = Some(kind.into());
-        self
-    }
-
-    /// Sets the agent's own session ID.
-    #[must_use]
-    pub fn with_session_id(mut self, session_id: SessionId) -> Self {
-        self.session_id = Some(session_id);
-        self
-    }
-
-    /// Returns the current ID of the pane that the agent runs in.
-    ///
-    /// After a pane was moved to another workspace, this differs from the
-    /// `HERDR_PANE_ID` that the processes of the pane still see.
-    pub fn pane_id(&self) -> &PaneId {
-        &self.pane_id
-    }
-
-    /// Returns the ID of the terminal behind the pane.
-    pub fn terminal_id(&self) -> &TerminalId {
-        &self.terminal_id
-    }
-
-    /// Returns the ID of the workspace that holds the pane.
-    pub fn workspace_id(&self) -> &HerdrWorkspaceId {
-        &self.workspace_id
-    }
-
-    /// Returns Herdr's label for the kind of agent, if Herdr reports one.
-    pub fn kind(&self) -> Option<&str> {
-        self.kind.as_deref()
-    }
-
-    /// Returns the agent's state as Herdr names it, such as `idle` or
-    /// `working`.
-    pub fn status(&self) -> &str {
-        &self.status
-    }
-
-    /// Returns the agent's own session ID, if Herdr has learned it from the
-    /// agent's hooks.
-    pub fn session_id(&self) -> Option<&SessionId> {
-        self.session_id.as_ref()
-    }
 }
 
 /// A pane as `pane.list` and `pane.get` report it. Herdr names it
 /// `PaneInfo`.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct Pane {
-    pane_id: PaneId,
-    terminal_id: TerminalId,
-    workspace_id: HerdrWorkspaceId,
-    terminal_title: Option<String>,
+    /// The current ID of the pane.
+    pub pane_id: PaneId,
+    /// The ID of the terminal behind the pane. It stays the same when
+    /// the pane is moved and changes when the Herdr server is restarted.
+    pub terminal_id: TerminalId,
+    /// The ID of the workspace that holds the pane now.
+    pub workspace_id: HerdrWorkspaceId,
+    /// The terminal title that the program in the pane has set, if
+    /// any. Renaming the pane in Herdr does not change it.
+    pub terminal_title: Option<String>,
+    /// The session that Herdr has for the agent in the pane, if any.
+    ///
+    /// Herdr learns it from a hook of its own agent integration, so an agent
+    /// can run in the pane without one. After the agent starts a new
+    /// session, the value is the old session for a short time.
     #[serde(default, deserialize_with = "wire::session_value")]
-    agent_session: Option<SessionId>,
-    cwd: Option<PathBuf>,
+    pub agent_session: Option<SessionId>,
+    /// The working directory that Herdr has for the pane, if any.
+    /// It is not the directory of the process that runs in the pane now.
+    pub cwd: Option<PathBuf>,
 }
 
 impl Pane {
@@ -399,74 +361,21 @@ impl Pane {
             cwd: None,
         }
     }
-
-    /// Sets the terminal title that the program in the pane has set.
-    #[must_use]
-    pub fn with_terminal_title(mut self, title: impl Into<String>) -> Self {
-        self.terminal_title = Some(title.into());
-        self
-    }
-
-    /// Sets the session that Herdr has for the agent in the pane.
-    #[must_use]
-    pub fn with_agent_session(mut self, session: SessionId) -> Self {
-        self.agent_session = Some(session);
-        self
-    }
-
-    /// Sets the working directory that Herdr reports for the pane.
-    #[must_use]
-    pub fn with_cwd(mut self, cwd: impl Into<PathBuf>) -> Self {
-        self.cwd = Some(cwd.into());
-        self
-    }
-
-    /// Returns the current ID of the pane.
-    pub fn pane_id(&self) -> &PaneId {
-        &self.pane_id
-    }
-
-    /// Returns the ID of the terminal behind the pane. It stays the same when
-    /// the pane is moved and changes when the Herdr server is restarted.
-    pub fn terminal_id(&self) -> &TerminalId {
-        &self.terminal_id
-    }
-
-    /// Returns the ID of the workspace that holds the pane now.
-    pub fn workspace_id(&self) -> &HerdrWorkspaceId {
-        &self.workspace_id
-    }
-
-    /// Returns the terminal title that the program in the pane has set, if
-    /// any. Renaming the pane in Herdr does not change it.
-    pub fn terminal_title(&self) -> Option<&str> {
-        self.terminal_title.as_deref()
-    }
-
-    /// Returns the session that Herdr has for the agent in the pane, if any.
-    ///
-    /// Herdr learns it from a hook of its own agent integration, so an agent
-    /// can run in the pane without one. After the agent starts a new
-    /// session, the value is the old session for a short time.
-    pub fn agent_session(&self) -> Option<&SessionId> {
-        self.agent_session.as_ref()
-    }
-
-    /// Returns the working directory that Herdr has for the pane, if any.
-    /// It is not the directory of the process that runs in the pane now.
-    pub fn cwd(&self) -> Option<&Path> {
-        self.cwd.as_deref()
-    }
 }
 
 /// A workspace as `workspace.get` reports it. Herdr names it
 /// `WorkspaceInfo`.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct Workspace {
-    workspace_id: HerdrWorkspaceId,
-    label: String,
+    /// The ID of the workspace.
+    pub workspace_id: HerdrWorkspaceId,
+    /// The name that Herdr shows for the workspace. The user can
+    /// change it.
+    pub label: String,
+    /// The folder of the Git worktree that the workspace was opened
+    /// for, if Herdr reports one.
     #[serde(rename = "worktree", default, deserialize_with = "wire::checkout_path")]
-    worktree_path: Option<PathBuf>,
+    pub worktree_path: Option<PathBuf>,
 }
 
 impl Workspace {
@@ -477,30 +386,6 @@ impl Workspace {
             label: label.into(),
             worktree_path: None,
         }
-    }
-
-    /// Sets the folder of the Git worktree that the workspace was opened for.
-    #[must_use]
-    pub fn with_worktree_path(mut self, path: impl Into<PathBuf>) -> Self {
-        self.worktree_path = Some(path.into());
-        self
-    }
-
-    /// Returns the ID of the workspace.
-    pub fn workspace_id(&self) -> &HerdrWorkspaceId {
-        &self.workspace_id
-    }
-
-    /// Returns the name that Herdr shows for the workspace. The user can
-    /// change it.
-    pub fn label(&self) -> &str {
-        &self.label
-    }
-
-    /// Returns the folder of the Git worktree that the workspace was opened
-    /// for, if Herdr reports one.
-    pub fn worktree_path(&self) -> Option<&Path> {
-        self.worktree_path.as_deref()
     }
 
     /// Returns the workspace as the database stores it. Its folder is the
@@ -515,7 +400,11 @@ impl Workspace {
         &'a self,
         cwd: Option<&'a Path>,
     ) -> Result<NewWorkspace<'a>, FolderError> {
-        let folder = self.worktree_path().or(cwd).ok_or(FolderError::Missing)?;
+        let folder = self
+            .worktree_path
+            .as_deref()
+            .or(cwd)
+            .ok_or(FolderError::Missing)?;
         let folder = folder
             .to_str()
             .ok_or_else(|| FolderError::NotUtf8(folder.to_path_buf()))?;

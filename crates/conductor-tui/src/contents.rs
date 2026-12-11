@@ -1,7 +1,7 @@
 //! What the pane shows: the agents, panes, buckets, entries and turns of one
 //! workspace, as Herdr and the database report them.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use conductor_core::bucket::{ArchivedBucket, Bucket, BucketId};
 use conductor_core::entry::Entry;
@@ -21,23 +21,30 @@ const TURNS_SHOWN: usize = 200;
 /// What the pane shows about one workspace. It is read again on every pass.
 #[derive(Debug)]
 pub struct Contents {
-    workspace: HerdrWorkspaceId,
+    /// The workspace that the contents are of.
+    pub workspace: HerdrWorkspaceId,
     /// The name of the workspace that Herdr reports, or its ID if that name
     /// is empty.
     pub name: String,
-    agents: Vec<Agent>,
-    panes: Vec<Pane>,
-    buckets: Vec<Bucket>,
+    /// The agents of the whole Herdr session.
+    pub agents: Vec<Agent>,
+    /// The panes of the workspace.
+    pub panes: Vec<Pane>,
+    /// Every bucket of the Herdr session. [`Contents::buckets`] gives
+    /// those that the pane shows.
+    pub all_buckets: Vec<Bucket>,
     /// The open entries of each bucket that has some.
-    entries: Vec<(BucketId, Vec<Entry>)>,
+    pub entries: Vec<(BucketId, Vec<Entry>)>,
     /// The newest turns of the one bucket whose turns were read.
-    turns: Option<(BucketId, Vec<Turn>)>,
+    pub turns: Option<(BucketId, Vec<Turn>)>,
     /// The other open workspaces in the folder of the workspace.
-    same_folder: Vec<OpenWorkspace>,
+    pub same_folder: Vec<OpenWorkspace>,
     /// The buckets of closed workspaces that were in that folder.
-    archived: Vec<ArchivedBucket>,
-    /// The folder of the workspace, if Herdr reports one.
-    folder: Option<String>,
+    pub archived: Vec<ArchivedBucket>,
+    /// The folder of the workspace: that of its Git worktree, or else the
+    /// working directory of a pane in it. Paths that the user types are
+    /// named from it.
+    pub folder: Option<PathBuf>,
 }
 
 /// One thing in the pane that the cursor can be on.
@@ -66,18 +73,13 @@ impl Contents {
             workspace,
             agents,
             panes,
-            buckets,
+            all_buckets: buckets,
             entries: Vec::new(),
             turns: None,
             same_folder: Vec::new(),
             archived: Vec::new(),
             folder: None,
         }
-    }
-
-    /// Returns the workspace that the contents are of.
-    pub fn workspace(&self) -> &HerdrWorkspaceId {
-        &self.workspace
     }
 
     /// Sets the open entries of `bucket`, in the order in which they are
@@ -96,55 +98,6 @@ impl Contents {
             .iter()
             .find(|(id, _)| *id == bucket)
             .map_or(&[], |(_, entries)| entries)
-    }
-
-    /// Sets the other open workspaces that are in the folder of the
-    /// workspace.
-    #[must_use]
-    pub fn with_same_folder(mut self, workspaces: Vec<OpenWorkspace>) -> Self {
-        self.same_folder = workspaces;
-        self
-    }
-
-    /// Returns the other open workspaces that are in the folder of the
-    /// workspace. Their buckets are not shown here.
-    pub fn same_folder(&self) -> &[OpenWorkspace] {
-        &self.same_folder
-    }
-
-    /// Sets the folder of the workspace.
-    #[must_use]
-    pub fn with_folder(mut self, folder: impl Into<String>) -> Self {
-        self.folder = Some(folder.into());
-        self
-    }
-
-    /// Returns the folder of the workspace: that of its Git worktree, or
-    /// else the working directory of a pane in it. Paths that the user
-    /// types are named from it.
-    pub fn folder(&self) -> Option<&Path> {
-        self.folder.as_deref().map(Path::new)
-    }
-
-    /// Sets the archived buckets that can be re-attached to the workspace.
-    #[must_use]
-    pub fn with_archived(mut self, buckets: Vec<ArchivedBucket>) -> Self {
-        self.archived = buckets;
-        self
-    }
-
-    /// Returns the archived buckets that can be re-attached to the
-    /// workspace: those of closed workspaces that were in its folder.
-    pub fn archived(&self) -> &[ArchivedBucket] {
-        &self.archived
-    }
-
-    /// Sets the turns of `bucket`, newest first. Only one bucket has turns:
-    /// the one that was set last.
-    #[must_use]
-    pub fn with_turns(mut self, bucket: BucketId, turns: Vec<Turn>) -> Self {
-        self.turns = Some((bucket, turns));
-        self
     }
 
     /// Returns the turns of `bucket`, newest first. It has none if the
@@ -179,7 +132,7 @@ impl Contents {
         // only those of the shown buckets if a pass gets slow.
         let entries = buckets
             .iter()
-            .map(|bucket| Ok((bucket.id(), database.entries(bucket.id())?)))
+            .map(|bucket| Ok((bucket.id, database.entries(bucket.id)?)))
             .collect::<Result<_, conductor_db::Error>>()
             .map_err(|error| describe(&error))?;
         let turns = with_turns
@@ -192,19 +145,17 @@ impl Contents {
         let info = client
             .workspace_get(workspace)
             .map_err(|error| describe(&error))?;
-        let folder = info
-            .to_new_workspace(first_cwd(&panes))
-            .ok()
-            .map(|stored| stored.folder().to_owned());
-        let archived = match &folder {
-            Some(folder) => database
-                .archived_buckets(folder)
+        let stored = info.to_new_workspace(first_cwd(&panes)).ok();
+        let archived = match &stored {
+            Some(stored) => database
+                .archived_buckets(stored.folder)
                 .map_err(|error| describe(&error))?,
             // No bucket is of a workspace without a folder.
             None => Vec::new(),
         };
+        let folder = stored.map(|stored| PathBuf::from(stored.folder));
         // Asked again on every pass, because the user can rename a workspace.
-        let name = match info.label() {
+        let name = match info.label.as_str() {
             "" => workspace.to_string(),
             label => label.to_owned(),
         };
@@ -213,7 +164,7 @@ impl Contents {
             workspace: workspace.clone(),
             agents,
             panes,
-            buckets,
+            all_buckets: buckets,
             entries,
             turns,
             same_folder,
@@ -225,12 +176,13 @@ impl Contents {
     /// Returns the buckets that the pane shows: those of the workspace, and
     /// every bucket that has a member in one of its panes.
     pub fn buckets(&self) -> impl Iterator<Item = &Bucket> {
-        self.buckets.iter().filter(|bucket| {
-            bucket.workspace() == Some(&self.workspace)
-                || bucket.members().iter().any(|member| {
+        self.all_buckets.iter().filter(|bucket| {
+            bucket.workspace.as_ref() == Some(&self.workspace)
+                || bucket.members.iter().any(|member| {
                     member
-                        .ids()
-                        .pane_id()
+                        .ids
+                        .pane_id
+                        .as_ref()
                         .is_some_and(|pane| self.has_pane(pane))
                 })
         })
@@ -238,7 +190,7 @@ impl Contents {
 
     /// Returns the bucket `id`, if the pane shows it.
     pub fn bucket(&self, id: BucketId) -> Option<&Bucket> {
-        self.buckets().find(|bucket| bucket.id() == id)
+        self.buckets().find(|bucket| bucket.id == id)
     }
 
     /// Returns what the cursor can be on, in the order shown: the buckets,
@@ -247,11 +199,11 @@ impl Contents {
         let buckets: Vec<&Bucket> = self.buckets().collect();
         let member_panes: Vec<&PaneId> = buckets
             .iter()
-            .flat_map(|bucket| bucket.members())
-            .filter_map(|member| member.ids().pane_id())
+            .flat_map(|bucket| &bucket.members)
+            .filter_map(|member| member.ids.pane_id.as_ref())
             .collect();
         let others = self.agents.iter().filter(|agent| {
-            agent.workspace_id() == &self.workspace && !member_panes.contains(&agent.pane_id())
+            agent.workspace_id == self.workspace && !member_panes.contains(&&agent.pane_id)
         });
         buckets
             .iter()
@@ -262,12 +214,12 @@ impl Contents {
 
     /// Returns the agent that Herdr reports in `pane`.
     pub(crate) fn agent_in(&self, pane: &PaneId) -> Option<&Agent> {
-        self.agents.iter().find(|agent| agent.pane_id() == pane)
+        self.agents.iter().find(|agent| &agent.pane_id == pane)
     }
 
     /// Tells whether `pane` is a pane of the workspace that is shown.
     fn has_pane(&self, pane: &PaneId) -> bool {
-        self.panes.iter().any(|known| known.pane_id() == pane)
+        self.panes.iter().any(|known| &known.pane_id == pane)
     }
 }
 
@@ -279,6 +231,6 @@ impl Contents {
 pub(crate) fn first_cwd(panes: &[Pane]) -> Option<&Path> {
     panes
         .iter()
-        .filter(|pane| pane.terminal_title() != Some(TERMINAL_TITLE))
-        .find_map(Pane::cwd)
+        .filter(|pane| pane.terminal_title.as_deref() != Some(TERMINAL_TITLE))
+        .find_map(|pane| pane.cwd.as_deref())
 }

@@ -6,7 +6,6 @@ use conductor_core::entry::Entry;
 use conductor_core::id::PaneId;
 use conductor_core::member::Member;
 use conductor_core::time::Timestamp;
-use conductor_herdr::Agent;
 use ratatui::style::Style;
 use ratatui::text::{Line, Span};
 
@@ -31,9 +30,9 @@ pub(super) fn key_spans(key: &str, does: &str) -> [Span<'static>; 2] {
 
 /// Returns the name of the session of `member`, or else its pane.
 pub(super) fn session_name(contents: &Contents, member: &Member) -> String {
-    let pane = member.ids().pane_id();
+    let pane = member.ids.pane_id.as_ref();
     pane.and_then(|pane| contents.agent_in(pane))
-        .and_then(Agent::title)
+        .and_then(|agent| agent.title.as_deref())
         .or(pane.map(PaneId::as_str))
         .unwrap_or("no pane")
         .to_owned()
@@ -99,7 +98,7 @@ pub(super) fn scope_text(entry: &Entry) -> String {
     if entry.is_for_whole_bucket() {
         "whole bucket".to_owned()
     } else {
-        entry.scope().join(", ")
+        entry.scope.join(", ")
     }
 }
 
@@ -149,12 +148,12 @@ pub(super) fn entry_count(count: usize) -> String {
 /// Returns what a line says about `bucket`: the number of its agents and of
 /// its open entries.
 pub(super) fn bucket_facts(contents: &Contents, bucket: &Bucket) -> String {
-    let agents = match bucket.members().len() {
+    let agents = match bucket.members.len() {
         0 => "no agents".to_owned(),
         1 => "1 agent".to_owned(),
         count => format!("{count} agents"),
     };
-    let entries = entry_count(contents.entries_of(bucket.id()).len());
+    let entries = entry_count(contents.entries_of(bucket.id).len());
     format!("{agents} \u{b7} {entries}")
 }
 

@@ -11,10 +11,14 @@ use crate::time::Timestamp;
 /// An agent in a pane: a member to be, or a member that returns.
 #[derive(Debug, Clone, Copy)]
 pub struct NewMember<'a> {
-    pane_id: &'a PaneId,
-    terminal_id: &'a TerminalId,
-    session_id: Option<&'a SessionId>,
-    kind: AgentKind,
+    /// Herdr's ID of the agent's pane.
+    pub pane_id: &'a PaneId,
+    /// Herdr's ID of the terminal in the agent's pane.
+    pub terminal_id: &'a TerminalId,
+    /// The agent's own ID of its session, if it is known.
+    pub session_id: Option<&'a SessionId>,
+    /// The kind of the agent.
+    pub kind: AgentKind,
 }
 
 impl<'a> NewMember<'a> {
@@ -36,34 +40,17 @@ impl<'a> NewMember<'a> {
             kind,
         }
     }
-
-    /// Returns Herdr's ID of the agent's pane.
-    pub fn pane_id(&self) -> &'a PaneId {
-        self.pane_id
-    }
-
-    /// Returns Herdr's ID of the terminal in the agent's pane.
-    pub fn terminal_id(&self) -> &'a TerminalId {
-        self.terminal_id
-    }
-
-    /// Returns the agent's own ID of its session, if it is known.
-    pub fn session_id(&self) -> Option<&'a SessionId> {
-        self.session_id
-    }
-
-    /// Returns the kind of the agent.
-    pub fn kind(&self) -> AgentKind {
-        self.kind
-    }
 }
 
 /// The IDs that are stored for a member. Each one can be missing.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MemberIds {
-    pane_id: Option<PaneId>,
-    terminal_id: Option<TerminalId>,
-    session_id: Option<SessionId>,
+    /// The stored ID of the member's pane.
+    pub pane_id: Option<PaneId>,
+    /// The stored ID of the terminal in the member's pane.
+    pub terminal_id: Option<TerminalId>,
+    /// The stored ID of the member's session.
+    pub session_id: Option<SessionId>,
 }
 
 impl MemberIds {
@@ -79,29 +66,18 @@ impl MemberIds {
             session_id,
         }
     }
-
-    /// Returns the stored ID of the member's pane.
-    pub fn pane_id(&self) -> Option<&PaneId> {
-        self.pane_id.as_ref()
-    }
-
-    /// Returns the stored ID of the terminal in the member's pane.
-    pub fn terminal_id(&self) -> Option<&TerminalId> {
-        self.terminal_id.as_ref()
-    }
-
-    /// Returns the stored ID of the member's session.
-    pub fn session_id(&self) -> Option<&SessionId> {
-        self.session_id.as_ref()
-    }
 }
 
 /// A member of a bucket, as it is stored.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Member {
-    ids: MemberIds,
-    kind: AgentKind,
-    joined_at: Timestamp,
+    /// The stored IDs of the member. A member without a pane ID has
+    /// no pane now: its pane was closed, or another member is in it.
+    pub ids: MemberIds,
+    /// The kind of the member's agent.
+    pub kind: AgentKind,
+    /// The time at which the member joined its bucket.
+    pub joined_at: Timestamp,
 }
 
 impl Member {
@@ -114,22 +90,6 @@ impl Member {
             kind,
             joined_at,
         }
-    }
-
-    /// Returns the stored IDs of the member. A member without a pane ID has
-    /// no pane now: its pane was closed, or another member is in it.
-    pub fn ids(&self) -> &MemberIds {
-        &self.ids
-    }
-
-    /// Returns the kind of the member's agent.
-    pub fn kind(&self) -> AgentKind {
-        self.kind
-    }
-
-    /// Returns the time at which the member joined its bucket.
-    pub fn joined_at(&self) -> Timestamp {
-        self.joined_at
     }
 
     /// Returns the pane and the kind of the member, as in `w1:p1 (<kind>)`,
@@ -203,7 +163,12 @@ impl<'a> Caller<'a> {
     pub fn context(&self, member: &MemberIds) -> Context {
         let other_session = self
             .session_id
-            .filter(|session| member.session_id().is_some_and(|stored| stored != *session))
+            .filter(|session| {
+                member
+                    .session_id
+                    .as_ref()
+                    .is_some_and(|stored| stored != *session)
+            })
             .map(SessionId::as_str);
         match (other_session, self.subagent) {
             (None, None) => Context::Main,
@@ -229,12 +194,12 @@ impl<'a> Caller<'a> {
         let with_session = |session| {
             members
                 .iter()
-                .position(|member| member.session_id() == Some(session))
+                .position(|member| member.session_id.as_ref() == Some(session))
         };
         let with_pane = |pane| {
             members
                 .iter()
-                .position(|member| member.pane_id() == Some(pane))
+                .position(|member| member.pane_id.as_ref() == Some(pane))
         };
         self.session_id
             .and_then(with_session)
@@ -246,11 +211,19 @@ impl<'a> Caller<'a> {
 /// about the start.
 #[derive(Debug, Clone, Copy)]
 pub struct Arrival<'a> {
-    member: NewMember<'a>,
-    source: Source,
-    subagent: bool,
-    outer_session: Option<&'a SessionId>,
-    herdr_session: Option<&'a SessionId>,
+    /// The agent that starts the session.
+    pub member: NewMember<'a>,
+    /// How the session started.
+    pub source: Source,
+    /// Whether the hook ran inside a subagent.
+    pub subagent: bool,
+    /// The session that the process of the agent has inherited in its
+    /// environment, if it has one.
+    pub outer_session: Option<&'a SessionId>,
+    /// The session that Herdr reports for the pane of the agent, if it
+    /// reports one. At the start of a session this is the session that the
+    /// pane had before.
+    pub herdr_session: Option<&'a SessionId>,
 }
 
 impl<'a> Arrival<'a> {
@@ -263,35 +236,6 @@ impl<'a> Arrival<'a> {
             outer_session: None,
             herdr_session: None,
         }
-    }
-
-    /// Sets whether the hook ran inside a subagent.
-    #[must_use]
-    pub fn with_subagent(mut self, subagent: bool) -> Self {
-        self.subagent = subagent;
-        self
-    }
-
-    /// Sets the session that the process of the agent has inherited in its
-    /// environment, if it has one.
-    #[must_use]
-    pub fn with_outer_session(mut self, session: Option<&'a SessionId>) -> Self {
-        self.outer_session = session;
-        self
-    }
-
-    /// Sets the session that Herdr reports for the pane of the agent, if it
-    /// reports one. At the start of a session this is the session that the
-    /// pane had before.
-    #[must_use]
-    pub fn with_herdr_session(mut self, session: Option<&'a SessionId>) -> Self {
-        self.herdr_session = session;
-        self
-    }
-
-    /// Returns the agent that starts the session.
-    pub fn member(&self) -> &NewMember<'a> {
-        &self.member
     }
 
     /// Tells whether the session is a side session: one that does not belong

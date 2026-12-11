@@ -30,8 +30,8 @@ pub fn toggle(
     focused: &PaneId,
 ) -> Result<(), Error> {
     for pane in client.pane_list(Some(workspace))? {
-        if pane.terminal_title() == Some(TERMINAL_TITLE)
-            && close_plugin_pane(client, pane.pane_id())?
+        if pane.terminal_title.as_deref() == Some(TERMINAL_TITLE)
+            && close_plugin_pane(client, &pane.pane_id)?
         {
             return Ok(());
         }

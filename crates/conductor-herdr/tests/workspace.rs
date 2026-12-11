@@ -14,16 +14,19 @@ fn workspace() -> Workspace {
 
 #[test]
 fn folder_of_a_workspace_is_its_worktree() {
-    let workspace = workspace().with_worktree_path("/repo");
+    let workspace = Workspace {
+        worktree_path: Some("/repo".into()),
+        ..workspace()
+    };
 
     // The working directory of an agent can be a folder inside the worktree.
     let stored = workspace
         .to_new_workspace(Some(Path::new("/repo/crates")))
         .unwrap();
 
-    assert_eq!(stored.herdr_id().as_str(), "w1");
-    assert_eq!(stored.folder(), "/repo");
-    assert_eq!(stored.label(), "my project");
+    assert_eq!(stored.herdr_id.as_str(), "w1");
+    assert_eq!(stored.folder, "/repo");
+    assert_eq!(stored.label, "my project");
 }
 
 #[test]
@@ -34,7 +37,7 @@ fn folder_of_a_workspace_without_a_worktree_is_the_working_directory() {
         .to_new_workspace(Some(Path::new("/home/me/notes")))
         .unwrap();
 
-    assert_eq!(stored.folder(), "/home/me/notes");
+    assert_eq!(stored.folder, "/home/me/notes");
 }
 
 #[test]

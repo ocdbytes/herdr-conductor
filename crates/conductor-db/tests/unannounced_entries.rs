@@ -13,7 +13,7 @@ fn unannounced(db: &TempDatabase, session: &str, subagent: Option<&str>) -> Vec<
     let session = SessionId::new(session).unwrap();
     let caller = Caller::new(Some(&session), None).with_subagent(subagent);
     let entries = db.database().unannounced_entries(&caller).unwrap();
-    entries.iter().map(|entry| entry.id().as_row_id()).collect()
+    entries.iter().map(|entry| entry.id.as_row_id()).collect()
 }
 
 const NONE: [i64; 0] = [];

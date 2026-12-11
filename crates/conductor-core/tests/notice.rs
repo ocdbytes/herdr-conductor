@@ -30,20 +30,22 @@ fn ast() -> RepoFile {
 /// A decision about the parser, written by the Codex agent in `w1:p2`.
 fn decision() -> Entry {
     let pane = PaneId::new("w1:p2").unwrap();
-    Entry::new(
-        EntryId::from_row_id(12),
-        EntryKind::Decision,
-        "parse() returns Result",
-        "fn parse(s: &str) -> Result<Ast, ParseError>\nIt never panics.",
-        vec!["src/parser/*".to_owned()],
-        Timestamp::from_unix_millis(1),
-    )
-    .with_reason("callers need the error position")
-    .with_author(Member::new(
-        MemberIds::new(Some(pane), None, None),
-        AgentKind::Codex,
-        Timestamp::from_unix_millis(0),
-    ))
+    Entry {
+        reason: Some("callers need the error position".to_owned()),
+        author: Some(Member::new(
+            MemberIds::new(Some(pane), None, None),
+            AgentKind::Codex,
+            Timestamp::from_unix_millis(0),
+        )),
+        ..Entry::new(
+            EntryId::from_row_id(12),
+            EntryKind::Decision,
+            "parse() returns Result",
+            "fn parse(s: &str) -> Result<Ast, ParseError>\nIt never panics.",
+            vec!["src/parser/*".to_owned()],
+            Timestamp::from_unix_millis(1),
+        )
+    }
 }
 
 /// A finding with the ID `id` and a statement of `length` characters.
@@ -144,8 +146,8 @@ fn reader_of_a_file_gets_the_entries_that_cover_it_in_full() {
              the correction with `/opt/herdr-conductor write <kind> --replaces <id> ...`.\n{ENTRY_12}"
         )
     );
-    assert_eq!(ids(notice.entries()), [12]);
-    assert_eq!(ids(notice.titles()), [0i64; 0]);
+    assert_eq!(ids(&notice.entries), [12]);
+    assert_eq!(ids(&notice.titles), [0i64; 0]);
 }
 
 #[test]
@@ -165,7 +167,7 @@ fn change_of_a_covered_file_is_stopped_with_the_entries_as_the_reason() {
              correction with `/opt/herdr-conductor write <kind> --replaces <id> ...`.\n{ENTRY_12}"
         )
     );
-    assert_eq!(ids(notice.entries()), [12]);
+    assert_eq!(ids(&notice.entries), [12]);
 }
 
 #[test]
@@ -178,7 +180,7 @@ fn entries_that_do_not_fit_are_left_for_the_next_call() {
         .compose("herdr-conductor", OutputLimit::utf16_units(1_300))
         .unwrap();
 
-    assert_eq!(ids(notice.entries()), [1, 2]);
+    assert_eq!(ids(&notice.entries), [1, 2]);
     let text = text(&notice);
     assert!(text.encode_utf16().count() <= 1_300, "{}", text.len());
     assert!(!text.contains("entry 3"), "{text}");
@@ -198,7 +200,7 @@ fn first_entry_is_given_even_when_it_is_longer_than_the_limit() {
         .unwrap();
 
     // Without it, a change that is stopped would be stopped at every try.
-    assert_eq!(ids(notice.entries()), [1]);
+    assert_eq!(ids(&notice.entries), [1]);
     assert!(text(&notice).contains("\nentry 1: finding\n"));
 }
 
@@ -225,8 +227,8 @@ fn agent_is_told_the_titles_of_new_entries_for_the_whole_bucket() {
            14  finding   integration tests need a flag  *\n   \
             9  finding   the build needs node 22        *\n"
     );
-    assert_eq!(ids(notice.titles()), [14, 9]);
-    assert_eq!(ids(notice.entries()), [0i64; 0]);
+    assert_eq!(ids(&notice.titles), [14, 9]);
+    assert_eq!(ids(&notice.entries), [0i64; 0]);
 }
 
 #[test]
@@ -240,7 +242,7 @@ fn titles_that_do_not_fit_are_counted_in_a_note() {
         .compose("herdr-conductor", OutputLimit::utf16_units(1_000))
         .unwrap();
 
-    let (text, listed) = (text(&notice), notice.titles().len());
+    let (text, listed) = (text(&notice), notice.titles.len());
     assert!(text.encode_utf16().count() <= 1_000, "{}", text.len());
     assert!(listed > 0 && listed < 100, "{listed} listed");
     assert!(
@@ -278,14 +280,14 @@ fn reader_gets_the_news_and_then_the_entries_for_the_file() {
             text(&file_alone.unwrap())
         )
     );
-    assert_eq!(ids(notice.titles()), [14]);
-    assert_eq!(ids(notice.entries()), [1, 2]);
+    assert_eq!(ids(&notice.titles), [14]);
+    assert_eq!(ids(&notice.entries), [1, 2]);
 
     // The parts share the limit: alone, both entries fit in 1,300.
     let tight = both
         .compose("herdr-conductor", OutputLimit::utf16_units(1_300))
         .unwrap();
-    assert_eq!(ids(tight.entries()), [1]);
+    assert_eq!(ids(&tight.entries), [1]);
 }
 
 #[test]
@@ -303,8 +305,8 @@ fn stopped_change_leaves_the_news_for_the_next_call() {
         text(&notice)
     );
     // The title was not shown, so it is not recorded and comes next time.
-    assert_eq!(ids(notice.titles()), [0i64; 0]);
-    assert_eq!(ids(notice.entries()), [12]);
+    assert_eq!(ids(&notice.titles), [0i64; 0]);
+    assert_eq!(ids(&notice.entries), [12]);
 }
 
 // A member that has had no session start.
@@ -331,8 +333,8 @@ fn session_start_text_comes_first_and_stands_for_the_news() {
     );
     // The text has the title once, in the list of the session start.
     assert!(!text(&notice).contains("new entries for all"));
-    assert_eq!(ids(notice.titles()), [14]);
-    assert_eq!(ids(notice.entries()), [12]);
+    assert_eq!(ids(&notice.titles), [14]);
+    assert_eq!(ids(&notice.entries), [12]);
 }
 
 #[test]
@@ -354,8 +356,8 @@ fn stopped_change_of_a_member_without_a_session_start_has_the_entries_first() {
         text(&notice),
         format!("{}\n{briefing_text}", text(&file_alone))
     );
-    assert_eq!(ids(notice.titles()), [14]);
-    assert_eq!(ids(notice.entries()), [12]);
+    assert_eq!(ids(&notice.titles), [14]);
+    assert_eq!(ids(&notice.entries), [12]);
 }
 
 #[test]
@@ -376,14 +378,14 @@ fn session_start_text_leaves_room_for_the_entries_of_a_stopped_change() {
     let size = text.encode_utf16().count();
     assert!(size <= LIMIT.max(), "{size}");
     // Only the titles in the text are recorded as given.
-    let listed = notice.titles().len();
+    let listed = notice.titles.len();
     assert!(listed > 0 && listed < 400, "{listed} listed");
     assert!(
         text.contains(&format!("({} more are not listed here;", 400 - listed)),
         "{text}"
     );
     assert!(text.contains(ENTRY_12), "{text}");
-    assert_eq!(ids(notice.entries()), [12]);
+    assert_eq!(ids(&notice.entries), [12]);
 }
 
 // A tool that works on several files.
@@ -398,7 +400,7 @@ fn entry_that_covers_several_files_of_a_call_is_given_once() {
     let notice = pending.compose(PROGRAM, LIMIT).unwrap();
 
     assert!(stops(&notice));
-    assert_eq!(ids(notice.entries()), [12, 20]);
+    assert_eq!(ids(&notice.entries), [12, 20]);
     assert!(
         text(&notice)
             .contains("Entries of your bucket cover src/parser/lex.rs, src/parser/ast.rs,"),
@@ -439,5 +441,5 @@ fn call_that_only_reads_the_covered_file_runs() {
     let notice = pending.compose(PROGRAM, LIMIT).unwrap();
 
     assert!(!stops(&notice));
-    assert_eq!(ids(notice.entries()), [12]);
+    assert_eq!(ids(&notice.entries), [12]);
 }

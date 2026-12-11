@@ -5,9 +5,12 @@ use crate::id::HerdrWorkspaceId;
 /// A workspace that is to be stored.
 #[derive(Debug, Clone, Copy)]
 pub struct NewWorkspace<'a> {
-    herdr_id: &'a HerdrWorkspaceId,
-    folder: &'a str,
-    label: &'a str,
+    /// The ID that Herdr gives the workspace.
+    pub herdr_id: &'a HerdrWorkspaceId,
+    /// The folder of the workspace.
+    pub folder: &'a str,
+    /// The name that Herdr shows for the workspace.
+    pub label: &'a str,
 }
 
 impl<'a> NewWorkspace<'a> {
@@ -23,28 +26,16 @@ impl<'a> NewWorkspace<'a> {
             label,
         }
     }
-
-    /// Returns the ID that Herdr gives the workspace.
-    pub fn herdr_id(&self) -> &'a HerdrWorkspaceId {
-        self.herdr_id
-    }
-
-    /// Returns the folder of the workspace.
-    pub fn folder(&self) -> &'a str {
-        self.folder
-    }
-
-    /// Returns the name that Herdr shows for the workspace.
-    pub fn label(&self) -> &'a str {
-        self.label
-    }
 }
 
 /// A workspace that is open in Herdr, as the database has it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OpenWorkspace {
-    herdr_id: HerdrWorkspaceId,
-    label: String,
+    /// The ID that Herdr gives the workspace.
+    pub herdr_id: HerdrWorkspaceId,
+    /// The name that Herdr showed for the workspace when it was
+    /// stored. The user can have changed it since.
+    pub label: String,
 }
 
 impl OpenWorkspace {
@@ -55,16 +46,5 @@ impl OpenWorkspace {
             herdr_id,
             label: label.into(),
         }
-    }
-
-    /// Returns the ID that Herdr gives the workspace.
-    pub fn herdr_id(&self) -> &HerdrWorkspaceId {
-        &self.herdr_id
-    }
-
-    /// Returns the name that Herdr showed for the workspace when it was
-    /// stored. The user can have changed it since.
-    pub fn label(&self) -> &str {
-        &self.label
     }
 }

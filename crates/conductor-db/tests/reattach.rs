@@ -85,9 +85,9 @@ fn archived(db: &TempDatabase, folder: &str) -> Vec<(i64, String, usize)> {
         .iter()
         .map(|bucket| {
             (
-                bucket.id().as_row_id(),
-                bucket.name().to_owned(),
-                bucket.entries(),
+                bucket.id.as_row_id(),
+                bucket.name.to_owned(),
+                bucket.entries,
             )
         })
         .collect()
@@ -106,7 +106,7 @@ fn bucket_with_entries_is_archived_for_its_folder_once_its_workspace_is_closed()
     close_all_but(&mut db, &[]);
 
     assert_eq!(archived(&db, "/repo"), [(1, "main".to_owned(), 1)]);
-    let closed_at = db.database().archived_buckets("/repo").unwrap()[0].closed_at();
+    let closed_at = db.database().archived_buckets("/repo").unwrap()[0].closed_at;
     assert_eq!(closed_at, Timestamp::from_unix_millis(20));
     assert!(archived(&db, "/other").is_empty());
 }
@@ -149,12 +149,12 @@ fn reattached_bucket_is_a_bucket_of_the_workspace_with_its_entries_and_members()
 
     let buckets = db.database().buckets().unwrap();
     assert_eq!(buckets.len(), 1);
-    assert_eq!(buckets[0].name(), "main");
-    assert_eq!(buckets[0].workspace(), Some(&id("w2")));
+    assert_eq!(buckets[0].name, "main");
+    assert_eq!(buckets[0].workspace.as_ref(), Some(&id("w2")));
     // The old member is still a member, without a pane.
-    assert_eq!(buckets[0].members().len(), 1);
-    assert_eq!(buckets[0].members()[0].ids().pane_id(), None);
-    assert_eq!(db.database().entries(buckets[0].id()).unwrap().len(), 1);
+    assert_eq!(buckets[0].members.len(), 1);
+    assert_eq!(buckets[0].members[0].ids.pane_id.as_ref(), None);
+    assert_eq!(db.database().entries(buckets[0].id).unwrap().len(), 1);
     assert!(archived(&db, "/repo").is_empty());
     // The workspace has a bucket now, so a new agent is added by the user.
     assert_eq!(
@@ -173,7 +173,7 @@ fn agent_that_resumes_the_session_of_an_old_member_is_that_member_again() {
     assert!(matches!(membership, Membership::Known(_)), "{membership:?}");
     let buckets = db.database().buckets().unwrap();
     assert_eq!(
-        buckets[0].members()[0].ids().pane_id(),
+        buckets[0].members[0].ids.pane_id.as_ref(),
         Some(&PaneId::new("w2:p1").unwrap())
     );
 }

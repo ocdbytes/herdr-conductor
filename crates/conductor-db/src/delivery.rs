@@ -76,7 +76,7 @@ impl Database {
             };
             let entries = read_live_entries(transaction, reader.bucket_id)?;
             for entry in &entries {
-                record_delivery(transaction, &reader, entry.id(), Form::Title, now)?;
+                record_delivery(transaction, &reader, entry.id, Form::Title, now)?;
             }
             Ok(Listing::Entries(entries))
         })

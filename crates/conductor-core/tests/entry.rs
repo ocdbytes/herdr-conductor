@@ -544,7 +544,7 @@ fn list_has_the_kinds_that_bind_first_and_the_newest_first_inside_a_kind() {
 
     let order: Vec<(i64, EntryKind)> = entries
         .iter()
-        .map(|entry| (entry.id().as_row_id(), entry.kind()))
+        .map(|entry| (entry.id.as_row_id(), entry.kind))
         .collect();
     assert_eq!(
         order,
@@ -587,9 +587,15 @@ fn author_is_named_by_its_pane_and_kind() {
         )
     };
 
-    let with_pane = entry().with_author(member(Some("w1:p1"), AgentKind::Claude));
+    let with_pane = Entry {
+        author: Some(member(Some("w1:p1"), AgentKind::Claude)),
+        ..entry()
+    };
     // The pane of this member was closed.
-    let gone = entry().with_author(member(None, AgentKind::Codex));
+    let gone = Entry {
+        author: Some(member(None, AgentKind::Codex)),
+        ..entry()
+    };
 
     assert_eq!(with_pane.author_label(), "w1:p1 (claude)");
     assert_eq!(gone.author_label(), "no pane (codex)");
@@ -663,15 +669,17 @@ fn entry_for_the_whole_bucket_covers_no_file() {
 /// Returns a finding that was written in the repository with the root
 /// `root`, for the scope `pattern`.
 fn written_in(root: &str, pattern: &str) -> Entry {
-    Entry::new(
-        EntryId::from_row_id(1),
-        EntryKind::Finding,
-        "t",
-        "s",
-        vec![pattern.to_owned()],
-        Timestamp::from_unix_millis(1),
-    )
-    .with_root(root)
+    Entry {
+        root: root.to_owned(),
+        ..Entry::new(
+            EntryId::from_row_id(1),
+            EntryKind::Finding,
+            "t",
+            "s",
+            vec![pattern.to_owned()],
+            Timestamp::from_unix_millis(1),
+        )
+    }
 }
 
 /// Returns the file `path` as it is named in the repository with the root
@@ -699,7 +707,7 @@ fn entry_from_before_the_project_was_a_repository_still_covers_its_files() {
 #[test]
 fn entry_of_a_repository_still_covers_its_files_when_the_repository_is_gone() {
     let entry = written_in("/home/me/project", "src/parser/*");
-    assert_eq!(entry.root(), "/home/me/project");
+    assert_eq!(entry.root, "/home/me/project");
 
     // `.git` was removed: the file is named by its full path.
     assert!(entry.covers(&file_in("/", LEXER)));
@@ -735,15 +743,17 @@ fn entry_id_is_read_from_the_number_that_an_agent_types() {
 
 /// Returns a decision with the ID 3 and a reason.
 fn decision() -> Entry {
-    Entry::new(
-        EntryId::from_row_id(3),
-        EntryKind::Decision,
-        "parse() returns Result",
-        "fn parse(s: &str) -> Result<Ast, ParseError>",
-        vec!["src/parser/*".to_owned(), "docs/grammar.md".to_owned()],
-        Timestamp::from_unix_millis(10),
-    )
-    .with_reason("callers need the error position")
+    Entry {
+        reason: Some("callers need the error position".to_owned()),
+        ..Entry::new(
+            EntryId::from_row_id(3),
+            EntryKind::Decision,
+            "parse() returns Result",
+            "fn parse(s: &str) -> Result<Ast, ParseError>",
+            vec!["src/parser/*".to_owned(), "docs/grammar.md".to_owned()],
+            Timestamp::from_unix_millis(10),
+        )
+    }
 }
 
 #[test]
@@ -764,7 +774,11 @@ fn full_text_is_the_id_and_the_kind_and_then_the_fields() {
 
 #[test]
 fn full_text_says_that_the_entry_is_closed() {
-    let entry = decision().closed(Some(EntryId::from_row_id(9)));
+    let entry = Entry {
+        is_closed: true,
+        replaced_by: Some(EntryId::from_row_id(9)),
+        ..decision()
+    };
 
     let text = entry.full_text();
 

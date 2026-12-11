@@ -189,7 +189,7 @@ fn entry_is_stored_and_read_with_the_root_of_its_scope() {
         .entries(bucket)
         .unwrap()
         .iter()
-        .map(|entry| format!("{} {}", entry.id(), entry.root()))
+        .map(|entry| format!("{} {}", entry.id, entry.root))
         .collect();
     assert_eq!(roots, ["2 /", "1 /repo"]);
 }
@@ -243,7 +243,7 @@ fn entry_of_the_user_is_stored_without_an_author() {
         ]
     );
     let entries = db.database().entries(bucket).unwrap();
-    assert!(entries[0].author().is_none());
+    assert!(entries[0].author.is_none());
     assert_eq!(entries[0].author_label(), "the user");
 }
 

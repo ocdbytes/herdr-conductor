@@ -11,7 +11,7 @@ use conductor_core::time::Timestamp;
 use conductor_db::Membership;
 use conductor_fixtures::db::{TempDatabase, finding, write_entry};
 use conductor_fixtures::herdr::{Call, MockClient, pane, pane_id, workspace_id};
-use conductor_herdr::Workspace;
+use conductor_herdr::{Pane, Workspace};
 
 const NOW: Timestamp = Timestamp::from_unix_millis(1_000);
 
@@ -99,10 +99,10 @@ fn worktree_folder_is_stored_in_place_of_the_working_directory() {
     let mut db = TempDatabase::new().unwrap();
     let herdr = MockClient::new()
         .with_pane(pane("w1:p1", "term_1"))
-        .with_workspace(
-            Workspace::new(workspace_id("w1"), "fix-login")
-                .with_worktree_path("/repo/.worktrees/fix-login"),
-        );
+        .with_workspace(Workspace {
+            worktree_path: Some("/repo/.worktrees/fix-login".into()),
+            ..Workspace::new(workspace_id("w1"), "fix-login")
+        });
 
     start(&mut db, &herdr, "w1:p1").unwrap();
 
@@ -202,7 +202,10 @@ fn agent_that_a_member_runs_in_its_shell_tool_does_not_change_the_member() {
 
     // Herdr still has the session of the member for the pane.
     let herdr = MockClient::new()
-        .with_pane(pane("w1:p1", "term_1").with_agent_session(SessionId::new("session-1").unwrap()))
+        .with_pane(Pane {
+            agent_session: Some(SessionId::new("session-1").unwrap()),
+            ..pane("w1:p1", "term_1")
+        })
         .with_workspace(Workspace::new(workspace_id("w1"), "my project"));
     let membership = start_with(
         &mut db,

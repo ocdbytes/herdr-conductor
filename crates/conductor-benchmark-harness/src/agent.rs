@@ -215,7 +215,7 @@ impl<'a> Launch<'a> {
                 let line = hook.command_line(&program, AgentKind::Codex);
                 plugin.push_str(&format!(
                     "\\\n  -c 'hooks.{}=[{{hooks=[{{type=\"command\",command=\"{line}\",timeout=10}}]}}]' ",
-                    hook.event()
+                    hook.event
                 ));
             }
             writable.push(state);

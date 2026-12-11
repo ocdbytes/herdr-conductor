@@ -49,10 +49,15 @@ const REMOVED: &str = "<removed>";
 
 /// Returns the message of each turn with the IDs of its entries.
 fn summary(turns: &[Turn]) -> Vec<(&str, Vec<i64>)> {
-    let ids = |entries: &[Entry]| entries.iter().map(|entry| entry.id().as_row_id()).collect();
+    let ids = |entries: &[Entry]| entries.iter().map(|entry| entry.id.as_row_id()).collect();
     turns
         .iter()
-        .map(|turn| (turn.message().unwrap_or(REMOVED), ids(turn.entries())))
+        .map(|turn| {
+            (
+                turn.message.as_deref().unwrap_or(REMOVED),
+                ids(&turn.entries),
+            )
+        })
         .collect()
 }
 
@@ -70,9 +75,9 @@ fn turns_of_a_bucket_are_returned_newest_first_with_their_members() {
         .iter()
         .map(|turn| {
             (
-                turn.member().label(),
-                turn.message().unwrap(),
-                turn.ended_at().as_unix_millis(),
+                turn.member.label(),
+                turn.message.as_deref().unwrap(),
+                turn.ended_at.as_unix_millis(),
             )
         })
         .collect();
@@ -123,9 +128,9 @@ fn entry_that_was_replaced_later_stays_with_its_turn() {
         summary(&turns),
         [("second of a", vec![2]), ("first of a", vec![1])]
     );
-    let replaced = &turns[1].entries()[0];
-    assert!(replaced.is_closed());
-    assert_eq!(replaced.replaced_by(), Some(EntryId::from_row_id(2)));
+    let replaced = &turns[1].entries[0];
+    assert!(replaced.is_closed);
+    assert_eq!(replaced.replaced_by, Some(EntryId::from_row_id(2)));
 }
 
 #[test]
@@ -157,13 +162,13 @@ fn message_of_a_turn_can_be_removed_and_the_turn_keeps_its_time_and_its_entries(
     end_turn(&mut db, "a", "the key is sk-123", 20);
     write(&mut db, "a", None, 30);
     end_turn(&mut db, "a", "second", 40);
-    let first = turns(&db, BACKEND, 10)[1].id();
+    let first = turns(&db, BACKEND, 10)[1].id;
 
     assert!(db.database_mut().remove_message(first).unwrap());
 
     let after = turns(&db, BACKEND, 10);
     assert_eq!(summary(&after), [("second", vec![2]), (REMOVED, vec![1])]);
-    assert_eq!(after[1].ended_at(), Timestamp::from_unix_millis(20));
+    assert_eq!(after[1].ended_at, Timestamp::from_unix_millis(20));
     assert_eq!(
         db.rows("SELECT count(*) FROM turn WHERE message LIKE '%sk-123%'")
             .unwrap(),
@@ -189,7 +194,7 @@ fn removed_message_is_not_in_the_files_of_the_database_any_more() {
         String::from_utf8_lossy(&bytes).into_owned()
     };
     assert!(files(&db).contains("sk-123"));
-    let turn = turns(&db, BACKEND, 10)[0].id();
+    let turn = turns(&db, BACKEND, 10)[0].id;
 
     db.database_mut().remove_message(turn).unwrap();
 

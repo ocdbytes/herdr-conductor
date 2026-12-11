@@ -192,28 +192,24 @@ pub(crate) fn read_live_entries(
 pub(crate) fn read_entry(row: &Row<'_>) -> rusqlite::Result<Entry> {
     let kind: EntryKind = parsed(row, 1)?;
     let scope = Scope::patterns_from_json(&row.get::<_, String>(5)?).map_err(bad_text(5))?;
-    let mut entry = Entry::new(
-        EntryId::from_row_id(row.get(0)?),
+    let is_closed: bool = row.get(9)?;
+    Ok(Entry {
+        id: EntryId::from_row_id(row.get(0)?),
         kind,
-        row.get::<_, String>(2)?,
-        row.get::<_, String>(3)?,
+        title: row.get(2)?,
+        statement: row.get(3)?,
+        reason: row.get(4)?,
         scope,
-        Timestamp::from_unix_millis(row.get(8)?),
-    )
-    .with_root(row.get::<_, String>(6)?);
-    if let Some(reason) = row.get::<_, Option<String>>(4)? {
-        entry = entry.with_reason(reason);
-    }
-    if let Some(path) = row.get::<_, Option<String>>(7)? {
-        entry = entry.with_doc_path(path);
-    }
-    if row.get::<_, bool>(9)? {
-        let replaced_by = row.get::<_, Option<i64>>(10)?.map(EntryId::from_row_id);
-        entry = entry.closed(replaced_by);
-    }
-    // The columns of the author come last, so their number moves no other.
-    if let Some(author) = read_member(row, 11)? {
-        entry = entry.with_author(author);
-    }
-    Ok(entry)
+        root: row.get(6)?,
+        doc_path: row.get(7)?,
+        // The columns of the author come last, so their number moves no other.
+        author: read_member(row, 11)?,
+        created_at: Timestamp::from_unix_millis(row.get(8)?),
+        replaced_by: if is_closed {
+            row.get::<_, Option<i64>>(10)?.map(EntryId::from_row_id)
+        } else {
+            None
+        },
+        is_closed,
+    })
 }

@@ -36,7 +36,7 @@ fn source_of_a_session_start_is_read_by_its_name() {
     for kind in AgentKind::ALL {
         let source = |field: &str| {
             let input = format!(r#"{{"session_id":"s1","cwd":"/repo"{field}}}"#);
-            kind.harness().session_start(&input).unwrap().source()
+            kind.harness().session_start(&input).unwrap().source
         };
 
         assert_eq!(source(r#","source":"startup""#), Source::Startup, "{kind}");
@@ -128,7 +128,7 @@ fn turn_end_without_a_final_message_has_an_empty_one() {
         ] {
             let turn = kind.harness().turn_end(input).unwrap();
 
-            assert_eq!(turn.message(), "", "{kind}: {input}");
+            assert_eq!(turn.message, "", "{kind}: {input}");
         }
     }
 }

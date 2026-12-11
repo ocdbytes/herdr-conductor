@@ -67,24 +67,24 @@ fn recorded_session_start_is_read() {
     let input = codex().session_start(RECORDED_SESSION_START).unwrap();
 
     assert_eq!(
-        input.session_id().as_str(),
+        input.session_id.as_str(),
         "01a2584f-144a-70c0-bba1-ab2d8feb6421"
     );
-    assert_eq!(input.cwd(), Path::new("/repo"));
-    assert_eq!(input.source(), Source::Startup);
-    assert!(!input.is_subagent());
+    assert_eq!(input.cwd, Path::new("/repo"));
+    assert_eq!(input.source, Source::Startup);
+    assert!(!input.subagent);
 }
 
 /// Returns the files that the tool of `input` changes.
 fn changed(input: &str) -> Vec<PathBuf> {
     let tool_use = codex().tool_use(input).unwrap();
     assert_eq!(
-        tool_use.session_id().as_str().len(),
+        tool_use.session_id.as_str().len(),
         36,
         "the session ID is read"
     );
     tool_use
-        .accesses()
+        .accesses
         .iter()
         .map(|access| match access {
             Access::Change(file) => file.clone(),
@@ -137,8 +137,8 @@ fn other_tools_are_not_known_to_read_or_change_a_file() {
 
     for input in [RECORDED_BASH, write, no_patch] {
         let tool_use = codex().tool_use(input).unwrap();
-        assert_eq!(tool_use.accesses(), [], "{input}");
-        assert_eq!(tool_use.agent_id(), None, "{input}");
+        assert_eq!(tool_use.accesses, [], "{input}");
+        assert_eq!(tool_use.agent_id.as_deref(), None, "{input}");
     }
 }
 
@@ -146,7 +146,10 @@ fn other_tools_are_not_known_to_read_or_change_a_file() {
 fn tool_use_with_the_id_of_a_subagent_has_that_id() {
     let input = r#"{"session_id":"s1","cwd":"/repo","agent_id":"agent-7","tool_name":"Bash"}"#;
 
-    assert_eq!(codex().tool_use(input).unwrap().agent_id(), Some("agent-7"));
+    assert_eq!(
+        codex().tool_use(input).unwrap().agent_id.as_deref(),
+        Some("agent-7")
+    );
 }
 
 #[test]
@@ -163,11 +166,11 @@ fn recorded_turn_end_is_read_with_the_final_message() {
     let turn = codex().turn_end(RECORDED_STOP).unwrap();
 
     assert_eq!(
-        turn.session_id().as_str(),
+        turn.session_id.as_str(),
         "01a2584f-144a-70c0-bba1-ab2d8feb6421"
     );
     assert_eq!(
-        turn.message(),
+        turn.message,
         "MARIGOLD\n\nSkipped further checks; no known risk."
     );
 }

@@ -63,9 +63,9 @@ pub(crate) fn reattach_bucket(
     io: &mut Io<'_, impl Client>,
 ) -> Result<String, String> {
     let reattachment = with_workspace(io, "Not re-attached", |database, workspace, herdr, now| {
-        database.reattach_bucket(bucket.id(), workspace, herdr, now)
+        database.reattach_bucket(bucket.id, workspace, herdr, now)
     })?;
-    let name = bucket.name();
+    let name = &bucket.name;
     match reattachment {
         Reattachment::Reattached => Ok(format!(
             "Re-attached the bucket {name}. Press a on an agent to add it."
@@ -100,7 +100,7 @@ fn with_workspace<T>(
     let herdr_error = |error: conductor_herdr::Error| describe(&error);
     let info = io.herdr.workspace_get(io.workspace).map_err(herdr_error)?;
     // Asked only for a workspace without a worktree.
-    let panes = match info.worktree_path() {
+    let panes = match info.worktree_path.as_deref() {
         Some(_) => Vec::new(),
         None => io
             .herdr
@@ -210,15 +210,14 @@ pub(crate) fn add_agent(
     let member = agent.member();
     let (database, now) = (&mut *io.database, io.now);
     let addition = with_snapshot(io.herdr, |herdr| {
-        database.add_member(bucket.id(), &member, herdr, now)
+        database.add_member(bucket.id, &member, herdr, now)
     })
     .map_err(|error| describe(&error))?
     .map_err(|error| describe(&error))?;
     match addition {
         Addition::Added => Ok(format!(
             "Added {} to the bucket {}.",
-            agent.label(),
-            bucket.name()
+            agent.label, bucket.name
         )),
         Addition::AlreadyMember => Err("Not added: the agent is already in a bucket.".to_owned()),
         Addition::NoBucket => Err("Not added: the bucket is gone.".to_owned()),
@@ -243,7 +242,9 @@ pub(crate) fn add_agent_to_named(
     let buckets = io.database.buckets().map_err(|error| describe(&error))?;
     let bucket = buckets
         .iter()
-        .find(|bucket| bucket.workspace() == Some(io.workspace) && bucket.name() == name.as_str())
+        .find(|bucket| {
+            bucket.workspace.as_ref() == Some(io.workspace) && bucket.name == name.as_str()
+        })
         .ok_or_else(gone)?;
     add_agent(agent, bucket, io)
 }

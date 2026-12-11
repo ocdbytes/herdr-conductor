@@ -49,7 +49,7 @@ fn unread(db: &TempDatabase, who: Who, file: &str) -> Vec<i64> {
         .database()
         .unread_entries(&caller, &repo_file(file))
         .unwrap();
-    entries.iter().map(|entry| entry.id().as_row_id()).collect()
+    entries.iter().map(|entry| entry.id.as_row_id()).collect()
 }
 
 /// Records at time 20 that `who` was given the entries `ids` in full.
@@ -95,7 +95,7 @@ fn entries_are_in_the_order_of_a_list_and_closed_ones_are_left_out() {
         .unwrap();
 
     // Entry 1 is replaced. The newest of a kind is first.
-    let ids: Vec<i64> = entries.iter().map(|entry| entry.id().as_row_id()).collect();
+    let ids: Vec<i64> = entries.iter().map(|entry| entry.id.as_row_id()).collect();
     assert_eq!(ids, [3, 2]);
     assert_eq!(entries[0].author_label(), "w1:p1 (claude)");
 }
@@ -178,7 +178,7 @@ fn other_session_in_the_pane_of_a_member_is_a_context_of_its_own() {
     db.database_mut()
         .record(
             &caller,
-            &[new[0].id()],
+            &[new[0].id],
             Form::Pushed,
             Timestamp::from_unix_millis(20),
         )

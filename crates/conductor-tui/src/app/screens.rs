@@ -31,7 +31,7 @@ pub(super) fn tab_len(contents: &Contents, bucket: BucketId, tab: Tab) -> usize 
         Tab::Turns => contents.turns_of(bucket).len(),
         Tab::Members => contents
             .bucket(bucket)
-            .map_or(0, |bucket| bucket.members().len()),
+            .map_or(0, |bucket| bucket.members.len()),
     }
 }
 
@@ -61,14 +61,14 @@ impl App {
             (KeyCode::PageDown, _) => self.scroll = self.scroll.saturating_add(PAGE),
             (KeyCode::Enter, Some(bucket)) => {
                 self.screen = Screen::Bucket {
-                    bucket: bucket.id(),
+                    bucket: bucket.id,
                     tab: Tab::Entries,
                     cursor: 0,
                 };
             }
             (KeyCode::Char('t'), Some(bucket)) => {
                 self.screen = Screen::Bucket {
-                    bucket: bucket.id(),
+                    bucket: bucket.id,
                     tab: Tab::Turns,
                     cursor: 0,
                 };
@@ -77,8 +77,8 @@ impl App {
             }
             (KeyCode::Char('r'), Some(bucket)) => {
                 self.dialog = Some(Dialog::Name {
-                    rename: Some(bucket.id()),
-                    name: bucket.name().to_owned(),
+                    rename: Some(bucket.id),
+                    name: bucket.name.to_owned(),
                     error: None,
                     agent: None,
                 });
@@ -86,8 +86,8 @@ impl App {
             (KeyCode::Char('d'), Some(bucket)) => {
                 self.dialog = Some(Dialog::Confirm {
                     action: Action::DeleteBucket {
-                        bucket: bucket.id(),
-                        name: bucket.name().to_owned(),
+                        bucket: bucket.id,
+                        name: bucket.name.to_owned(),
                     },
                 });
             }
@@ -103,7 +103,7 @@ impl App {
                 });
             }
             (KeyCode::Char('o'), _) => {
-                if contents.archived().is_empty() {
+                if contents.archived.is_empty() {
                     self.message = Some("No archived bucket of this folder.".into());
                 } else {
                     self.dialog = Some(Dialog::Reattach {
@@ -183,7 +183,7 @@ impl App {
         let turn = contents.turns_of(bucket).get(cursor);
         match (tab, key.code) {
             (Tab::Entries, KeyCode::Enter) => match entry {
-                Some(entry) => match database.recipients(entry.id()) {
+                Some(entry) => match database.recipients(entry.id) {
                     Ok(recipients) => {
                         self.dialog = Some(Dialog::Entry {
                             entry: entry.clone(),
@@ -209,17 +209,17 @@ impl App {
                 });
             }
             (Tab::Entries, KeyCode::Char('r')) => {
-                match entry.map(|entry| (entry, entry.doc_path())) {
+                match entry.map(|entry| (entry, entry.doc_path.as_deref())) {
                     Some((entry, Some(document))) => {
                         self.dialog = Some(Dialog::Doc {
                             bucket,
-                            replaces: Some(entry.id()),
+                            replaces: Some(entry.id),
                             values: [
                                 document.to_owned(),
-                                entry.title().to_owned(),
+                                entry.title.to_owned(),
                                 // A field of the form is one line.
-                                entry.statement().replace(['\n', '\t'], " "),
-                                entry.scope().join(", "),
+                                entry.statement.replace(['\n', '\t'], " "),
+                                entry.scope.join(", "),
                             ],
                             field: DocField::Document,
                             error: None,
@@ -241,7 +241,7 @@ impl App {
                 None => self.message = Some("This bucket has no turns yet.".into()),
             },
             (Tab::Turns, KeyCode::Char('d')) => {
-                match turn.map(|turn| (turn.id(), turn.message())) {
+                match turn.map(|turn| (turn.id, turn.message.as_deref())) {
                     Some((turn, Some(_))) => {
                         self.dialog = Some(Dialog::Confirm {
                             action: Action::RemoveMessage { turn },

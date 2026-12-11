@@ -63,7 +63,7 @@ fn titles(listing: &Listing) -> Vec<(i64, &str)> {
     };
     entries
         .iter()
-        .map(|entry| (entry.id().as_row_id(), entry.title()))
+        .map(|entry| (entry.id.as_row_id(), entry.title.as_str()))
         .collect()
 }
 
@@ -156,8 +156,10 @@ fn fetch_returns_the_entry_with_all_its_fields_and_is_recorded() {
     );
     assert_eq!(
         fetching,
-        Fetching::Found(Box::new(
-            Entry::new(
+        Fetching::Found(Box::new(Entry {
+            reason: Some("callers need the error position".to_owned()),
+            author: Some(author),
+            ..Entry::new(
                 EntryId::from_row_id(1),
                 EntryKind::Decision,
                 "parse() returns Result",
@@ -165,9 +167,7 @@ fn fetch_returns_the_entry_with_all_its_fields_and_is_recorded() {
                 vec!["src/parser/*".to_owned(), "docs/grammar.md".to_owned()],
                 Timestamp::from_unix_millis(10),
             )
-            .with_reason("callers need the error position")
-            .with_author(author)
-        ))
+        }))
     );
     assert_eq!(db.rows(DELIVERIES).unwrap(), ["2|1|fetched|80"]);
 }
@@ -190,9 +190,9 @@ fn fetch_of_a_doc_entry_has_the_path_of_its_document() {
         panic!("the author can fetch its own entry");
     };
 
-    assert_eq!(found.doc_path(), Some("/repo/docs/plan.md"));
-    assert_eq!(found.scope(), ["*"]);
-    assert!(!found.is_closed());
+    assert_eq!(found.doc_path.as_deref(), Some("/repo/docs/plan.md"));
+    assert_eq!(found.scope, ["*"]);
+    assert!(!found.is_closed);
 }
 
 #[test]
@@ -210,8 +210,8 @@ fn fetch_of_a_replaced_entry_names_the_entry_that_replaced_it() {
         panic!("a closed entry can be fetched");
     };
 
-    assert!(found.is_closed());
-    assert_eq!(found.replaced_by(), Some(EntryId::from_row_id(2)));
+    assert!(found.is_closed);
+    assert_eq!(found.replaced_by, Some(EntryId::from_row_id(2)));
 }
 
 #[test]
@@ -248,13 +248,13 @@ fn entries_of_a_bucket_are_read_for_the_pane_without_a_delivery() {
     );
     let buckets = db.database().buckets().unwrap();
 
-    let backend = db.database().entries(buckets[0].id()).unwrap();
-    let frontend = db.database().entries(buckets[1].id()).unwrap();
+    let backend = db.database().entries(buckets[0].id).unwrap();
+    let frontend = db.database().entries(buckets[1].id).unwrap();
 
     let titles = |entries: &[Entry]| -> Vec<String> {
         entries
             .iter()
-            .map(|entry| format!("{} {}", entry.id(), entry.title()))
+            .map(|entry| format!("{} {}", entry.id, entry.title))
             .collect()
     };
     assert_eq!(titles(&backend), ["2 contract", "4 corrected"]);
@@ -271,8 +271,8 @@ fn recipients_of_an_entry_are_the_other_members_with_their_largest_form() {
     let recipients = |db: &TempDatabase, id: i64| -> Vec<(String, Form)> {
         let recipients = db.database().recipients(EntryId::from_row_id(id)).unwrap();
         let named = recipients.iter().map(|recipient| {
-            let pane = recipient.member().ids().pane_id().unwrap();
-            (pane.to_string(), recipient.form())
+            let pane = recipient.member.ids.pane_id.as_ref().unwrap();
+            (pane.to_string(), recipient.form)
         });
         named.collect()
     };

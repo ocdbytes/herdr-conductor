@@ -90,10 +90,15 @@ pub enum BucketNameError {
 /// A bucket with its members, as it is stored.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Bucket {
-    id: BucketId,
-    name: String,
-    workspace: Option<HerdrWorkspaceId>,
-    members: Vec<Member>,
+    /// The ID of the bucket.
+    pub id: BucketId,
+    /// The name of the bucket. It is unique in its workspace only.
+    pub name: String,
+    /// The ID that Herdr has for the workspace of the bucket, or
+    /// `None` if that workspace is closed.
+    pub workspace: Option<HerdrWorkspaceId>,
+    /// The members of the bucket.
+    pub members: Vec<Member>,
 }
 
 impl Bucket {
@@ -114,37 +119,20 @@ impl Bucket {
             members,
         }
     }
-
-    /// Returns the ID of the bucket.
-    pub fn id(&self) -> BucketId {
-        self.id
-    }
-
-    /// Returns the name of the bucket. It is unique in its workspace only.
-    pub fn name(&self) -> &str {
-        &self.name
-    }
-
-    /// Returns the ID that Herdr has for the workspace of the bucket, or
-    /// `None` if that workspace is closed.
-    pub fn workspace(&self) -> Option<&HerdrWorkspaceId> {
-        self.workspace.as_ref()
-    }
-
-    /// Returns the members of the bucket.
-    pub fn members(&self) -> &[Member] {
-        &self.members
-    }
 }
 
 /// A bucket of a closed workspace. It can be re-attached to a workspace
 /// that is open in the same folder.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ArchivedBucket {
-    id: BucketId,
-    name: String,
-    entries: usize,
-    closed_at: Timestamp,
+    /// The ID of the bucket.
+    pub id: BucketId,
+    /// The name of the bucket.
+    pub name: String,
+    /// The number of open entries of the bucket.
+    pub entries: usize,
+    /// The time at which the workspace of the bucket was closed.
+    pub closed_at: Timestamp,
 }
 
 impl ArchivedBucket {
@@ -162,25 +150,5 @@ impl ArchivedBucket {
             entries,
             closed_at,
         }
-    }
-
-    /// Returns the ID of the bucket.
-    pub fn id(&self) -> BucketId {
-        self.id
-    }
-
-    /// Returns the name of the bucket.
-    pub fn name(&self) -> &str {
-        &self.name
-    }
-
-    /// Returns the number of open entries of the bucket.
-    pub fn entries(&self) -> usize {
-        self.entries
-    }
-
-    /// Returns the time at which the workspace of the bucket was closed.
-    pub fn closed_at(&self) -> Timestamp {
-        self.closed_at
     }
 }

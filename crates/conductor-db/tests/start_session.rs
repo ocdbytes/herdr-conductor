@@ -68,7 +68,10 @@ fn start(db: &mut TempDatabase, start: Start) -> Membership {
         db.database_mut()
             .start_session(
                 &NewWorkspace::new(&workspace, "/repo", "my project"),
-                &Arrival::new(member, start.source).with_herdr_session(herdr.as_ref()),
+                &Arrival {
+                    herdr_session: herdr.as_ref(),
+                    ..Arrival::new(member, start.source)
+                },
                 snapshot,
                 Timestamp::from_unix_millis(start.at),
             )

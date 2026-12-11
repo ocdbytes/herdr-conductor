@@ -39,23 +39,23 @@ fn agent_list_returns_the_agents() {
 
     assert_eq!(agents.len(), 2);
     let claude = &agents[0];
-    assert_eq!(claude.pane_id().as_str(), "w1:p1");
-    assert_eq!(claude.terminal_id().as_str(), "term_661edeaedc5261");
-    assert_eq!(claude.workspace_id().as_str(), "w1");
-    assert_eq!(claude.kind(), Some("claude"));
-    assert_eq!(claude.status(), "working");
+    assert_eq!(claude.pane_id.as_str(), "w1:p1");
+    assert_eq!(claude.terminal_id.as_str(), "term_661edeaedc5261");
+    assert_eq!(claude.workspace_id.as_str(), "w1");
+    assert_eq!(claude.kind.as_deref(), Some("claude"));
+    assert_eq!(claude.status, "working");
     assert_eq!(
-        claude.session_id().map(|id| id.as_str()),
+        claude.session_id.as_ref().map(|id| id.as_str()),
         Some("dd9b1ec0-63ca-4d14-b5c9-1a6f9802d466")
     );
     // Herdr has removed the status mark of the agent from the title.
-    assert_eq!(claude.title(), Some("parser-rewrite"));
+    assert_eq!(claude.title.as_deref(), Some("parser-rewrite"));
 
     let unknown = &agents[1];
-    assert_eq!(unknown.pane_id().as_str(), "w2:p3");
-    assert_eq!(unknown.kind(), None);
-    assert_eq!(unknown.session_id(), None);
-    assert_eq!(unknown.title(), None);
+    assert_eq!(unknown.pane_id.as_str(), "w2:p3");
+    assert_eq!(unknown.kind.as_deref(), None);
+    assert_eq!(unknown.session_id.as_ref(), None);
+    assert_eq!(unknown.title.as_deref(), None);
 }
 
 #[test]
@@ -166,11 +166,14 @@ fn pane_list_asks_for_one_workspace() {
         json!({"id": "conductor", "method": "pane.list", "params": {"workspace_id": "w1"}})
     );
     assert_eq!(panes.len(), 2);
-    assert_eq!(panes[0].pane_id().as_str(), "w1:p1");
-    assert_eq!(panes[0].terminal_title(), None);
-    assert_eq!(panes[0].agent_session(), None);
-    assert_eq!(panes[1].pane_id().as_str(), "w1:p2");
-    assert_eq!(panes[1].terminal_title(), Some("herdr-conductor-tui"));
+    assert_eq!(panes[0].pane_id.as_str(), "w1:p1");
+    assert_eq!(panes[0].terminal_title.as_deref(), None);
+    assert_eq!(panes[0].agent_session.as_ref(), None);
+    assert_eq!(panes[1].pane_id.as_str(), "w1:p2");
+    assert_eq!(
+        panes[1].terminal_title.as_deref(),
+        Some("herdr-conductor-tui")
+    );
 }
 
 #[test]
@@ -196,11 +199,11 @@ fn pane_get_returns_the_current_ids() {
         request,
         json!({"id": "conductor", "method": "pane.get", "params": {"pane_id": "w1:p1"}})
     );
-    assert_eq!(pane.pane_id().as_str(), "w2:p1");
-    assert_eq!(pane.terminal_id().as_str(), "term_1");
-    assert_eq!(pane.workspace_id().as_str(), "w2");
+    assert_eq!(pane.pane_id.as_str(), "w2:p1");
+    assert_eq!(pane.terminal_id.as_str(), "term_1");
+    assert_eq!(pane.workspace_id.as_str(), "w2");
     assert_eq!(
-        pane.agent_session().map(|session| session.as_str()),
+        pane.agent_session.as_ref().map(|session| session.as_str()),
         Some("session-1")
     );
 }
@@ -221,7 +224,7 @@ fn workspace_get_returns_the_worktree_folder() {
     let workspace = SocketClient::new(socket.path()).workspace_get(&id).unwrap();
 
     assert_eq!(
-        workspace.worktree_path(),
+        workspace.worktree_path.as_deref(),
         Some(Path::new("/repo/.worktrees/fix-login"))
     );
 }
@@ -245,9 +248,9 @@ fn workspace_get_returns_the_name() {
         request,
         json!({"id": "conductor", "method": "workspace.get", "params": {"workspace_id": "w1"}})
     );
-    assert_eq!(workspace.workspace_id(), &id);
-    assert_eq!(workspace.label(), "PersonalProjects");
-    assert_eq!(workspace.worktree_path(), None);
+    assert_eq!(workspace.workspace_id, id);
+    assert_eq!(workspace.label, "PersonalProjects");
+    assert_eq!(workspace.worktree_path.as_deref(), None);
 }
 
 #[test]
@@ -304,12 +307,12 @@ fn live_agent_list() {
     for agent in &agents {
         println!(
             "{} {} {} kind={:?} status={} session={:?}",
-            agent.workspace_id(),
-            agent.pane_id(),
-            agent.terminal_id(),
-            agent.kind(),
-            agent.status(),
-            agent.session_id().map(|id| id.as_str()),
+            agent.workspace_id,
+            agent.pane_id,
+            agent.terminal_id,
+            agent.kind.as_deref(),
+            agent.status,
+            agent.session_id.as_ref().map(|id| id.as_str()),
         );
     }
 }
@@ -332,7 +335,7 @@ fn pane_list_without_a_workspace_asks_for_the_panes_of_every_workspace() {
         request,
         json!({"id": "conductor", "method": "pane.list", "params": {}})
     );
-    let ids: Vec<&str> = panes.iter().map(|pane| pane.pane_id().as_str()).collect();
+    let ids: Vec<&str> = panes.iter().map(|pane| pane.pane_id.as_str()).collect();
     assert_eq!(ids, ["w1:p1", "w2:p1"]);
 }
 
@@ -356,7 +359,7 @@ fn workspace_list_returns_every_workspace() {
     );
     let labels: Vec<&str> = workspaces
         .iter()
-        .map(|workspace| workspace.label())
+        .map(|workspace| workspace.label.as_str())
         .collect();
     assert_eq!(labels, ["one", "two"]);
 }

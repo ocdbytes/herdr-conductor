@@ -5,7 +5,6 @@ use conductor_core::entry::{Entry, EntryKind};
 use conductor_core::install::KeyState;
 use conductor_core::time::Timestamp;
 use conductor_core::turn::Turn;
-use conductor_herdr::Agent;
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Margin, Rect};
 use ratatui::style::Style;
@@ -121,11 +120,13 @@ pub(super) fn draw_dialog(
                 Span::styled(shown, theme::STRONG),
             ])];
             if let Some(agent) = agent {
-                let pane = agent.pane();
-                let title = contents.agent_in(pane).and_then(Agent::title);
+                let pane = &agent.pane;
+                let title = contents
+                    .agent_in(pane)
+                    .and_then(|agent| agent.title.as_deref());
                 let note = format!(
                     "{} {} becomes its first member.",
-                    agent.kind(),
+                    agent.kind,
                     title.unwrap_or(pane.as_str())
                 );
                 lines.push(Line::default());
@@ -144,9 +145,11 @@ pub(super) fn draw_dialog(
             cursor,
             error,
         } => {
-            let kind = agent.kind().as_str();
-            let pane = agent.pane();
-            let name = contents.agent_in(pane).and_then(Agent::title);
+            let kind = agent.kind.as_str();
+            let pane = &agent.pane;
+            let name = contents
+                .agent_in(pane)
+                .and_then(|agent| agent.title.as_deref());
             let title = vec![
                 Span::raw("Add "),
                 Span::styled(kind, theme::agent(kind)),
@@ -154,7 +157,7 @@ pub(super) fn draw_dialog(
             ];
             let buckets = contents
                 .buckets()
-                .map(|bucket| (bucket.name().to_owned(), bucket_facts(contents, bucket)));
+                .map(|bucket| (bucket.name.to_owned(), bucket_facts(contents, bucket)));
             // The last line makes a bucket for the agent.
             let new_bucket = (NEW_BUCKET.to_owned(), String::new());
             let choices: Vec<(String, String)> = buckets.chain([new_bucket]).collect();
@@ -170,16 +173,18 @@ pub(super) fn draw_dialog(
             cursor,
             error,
         } => {
-            let name = contents.bucket(*bucket).map_or("", |bucket| bucket.name());
+            let name = contents.bucket(*bucket).map_or("", |bucket| &bucket.name);
             let agents: Vec<(String, String)> = candidates(contents)
                 .iter()
                 .map(|agent| {
-                    let pane = agent.pane();
+                    let pane = &agent.pane;
                     let found = contents.agent_in(pane);
-                    let title = found.and_then(Agent::title).unwrap_or(MISSING);
-                    let status = found.map_or(MISSING, Agent::status);
+                    let title = found
+                        .and_then(|agent| agent.title.as_deref())
+                        .unwrap_or(MISSING);
+                    let status = found.map_or(MISSING, |agent| &agent.status);
                     (
-                        format!("{} {title}", agent.kind()),
+                        format!("{} {title}", agent.kind),
                         format!("{status} \u{b7} {pane}"),
                     )
                 })
@@ -194,15 +199,15 @@ pub(super) fn draw_dialog(
         }
         Dialog::Reattach { cursor, error } => {
             let buckets: Vec<(String, String)> = contents
-                .archived()
+                .archived
                 .iter()
                 .map(|bucket| {
                     let facts = format!(
                         "{} \u{b7} closed {}",
-                        entry_count(bucket.entries()),
-                        age(now, bucket.closed_at())
+                        entry_count(bucket.entries),
+                        age(now, bucket.closed_at)
                     );
-                    (bucket.name().to_owned(), facts)
+                    (bucket.name.to_owned(), facts)
                 })
                 .collect();
             let mut lines = choice_lines(&buckets, *cursor, width);
@@ -221,7 +226,7 @@ pub(super) fn draw_dialog(
             field,
             error,
         } => {
-            let name = contents.bucket(*bucket).map_or("", |bucket| bucket.name());
+            let name = contents.bucket(*bucket).map_or("", |bucket| &bucket.name);
             let doc = Span::styled("doc", theme::kind(EntryKind::Doc));
             let (title, does) = match replaces {
                 Some(replaced) => (
@@ -300,24 +305,24 @@ pub(super) fn draw_dialog(
             recipients,
             scroll,
         } => {
-            let kind = entry.kind();
+            let kind = entry.kind;
             let title = vec![
                 Span::styled(kind.as_str(), theme::kind(kind)),
-                Span::raw(format!(" #{}", entry.id())),
+                Span::raw(format!(" #{}", entry.id)),
             ];
             let lines = entry_text(contents, entry, recipients, wide, now);
             (Popup::new(title, lines, vec![CLOSE]), None, Some(*scroll))
         }
         Dialog::Turn { turn, scroll } => {
-            let kind = turn.member().kind().as_str();
-            let name = session_name(contents, turn.member());
+            let kind = turn.member.kind.as_str();
+            let name = session_name(contents, &turn.member);
             let title = vec![
                 Span::raw("Turn \u{b7} "),
                 Span::styled(kind, theme::agent(kind)),
-                Span::raw(format!(" {name} \u{b7} {}", age(now, turn.ended_at()))),
+                Span::raw(format!(" {name} \u{b7} {}", age(now, turn.ended_at))),
             ];
             let mut keys = vec![CLOSE];
-            if turn.message().is_some() {
+            if turn.message.is_some() {
                 keys.insert(0, ("d", "remove message"));
             }
             let lines = turn_text(turn, wide);
@@ -341,7 +346,7 @@ pub(super) fn draw_dialog(
                     styled_lines(text.trim_end(), wide, Style::new()).collect(),
                     vec![CLOSE],
                 ),
-                Ok(report) if report.is_done() => (
+                Ok(report) if report.is_done => (
                     Span::styled("Installed", theme::GOOD),
                     done_lines(report, wide),
                     vec![("enter", "close")],
@@ -353,7 +358,7 @@ pub(super) fn draw_dialog(
                 ),
                 Ok(report) => {
                     // The keys have to fit a narrow pane.
-                    let keys = match report.key() {
+                    let keys = match report.key {
                         _ if report.is_empty() => vec![CLOSE],
                         KeyState::Refused { .. } => {
                             vec![("enter", "install without a key"), CANCEL]
@@ -525,27 +530,27 @@ fn entry_text(
     width: usize,
     now: Timestamp,
 ) -> Vec<Line<'static>> {
-    let mut lines: Vec<Line<'static>> = styled_lines(entry.title(), width, theme::STRONG).collect();
+    let mut lines: Vec<Line<'static>> = styled_lines(&entry.title, width, theme::STRONG).collect();
     lines.push(Line::default());
-    lines.extend(styled_lines(entry.statement(), width, Style::new()));
+    lines.extend(styled_lines(&entry.statement, width, Style::new()));
     lines.push(Line::default());
-    if let Some(reason) = entry.reason() {
+    if let Some(reason) = entry.reason.as_deref() {
         lines.extend(field_lines("Reason", reason, width));
     }
     lines.extend(field_lines("Scope", &scope_text(entry), width));
-    if let Some(path) = entry.doc_path() {
+    if let Some(path) = entry.doc_path.as_deref() {
         lines.extend(field_lines("Document", path, width));
     }
     let mut by = vec![Span::styled(format!("{:<LABEL_WIDTH$}", "By"), theme::DIM)];
-    match entry.author() {
+    match entry.author.as_ref() {
         Some(author) => {
-            let kind = author.kind().as_str();
+            let kind = author.kind.as_str();
             by.push(Span::styled(kind, theme::agent(kind)));
             by.push(Span::raw(format!(" {}", session_name(contents, author))));
         }
         None => by.push(Span::raw("you")),
     }
-    let written = format!(" \u{b7} {}", age(now, entry.created_at()));
+    let written = format!(" \u{b7} {}", age(now, entry.created_at));
     by.push(Span::styled(written, theme::DIM));
     lines.push(Line::from(by));
     // One line for each member that the entry reached.
@@ -554,9 +559,9 @@ fn entry_text(
         Span::styled(format!("{label:<LABEL_WIDTH$}"), theme::DIM)
     };
     for (index, recipient) in recipients.iter().enumerate() {
-        let member = recipient.member();
-        let kind = member.kind().as_str();
-        let how = match recipient.form() {
+        let member = &recipient.member;
+        let kind = member.kind.as_str();
+        let how = match recipient.form {
             Form::Title => "saw its title",
             Form::Pushed => "got it from a hook",
             Form::Fetched => "fetched it",
@@ -572,8 +577,8 @@ fn entry_text(
         let nobody = Span::styled("no agent yet", theme::DIM);
         lines.push(Line::from(vec![label(0), nobody]));
     }
-    if entry.is_closed() {
-        let status = match entry.replaced_by() {
+    if entry.is_closed {
+        let status = match entry.replaced_by {
             Some(newer) => format!("closed, replaced by entry {newer}"),
             None => "closed".to_owned(),
         };
@@ -592,28 +597,28 @@ fn field_lines(label: &str, value: &str, width: usize) -> Vec<Line<'static>> {
 /// Returns the lines of the box for `turn`, `width` columns wide: its final
 /// message, then the entries that were written in it, one line each.
 fn turn_text(turn: &Turn, width: usize) -> Vec<Line<'static>> {
-    let mut lines: Vec<Line<'static>> = match turn.message().map(str::trim_end) {
+    let mut lines: Vec<Line<'static>> = match turn.message.as_deref().map(str::trim_end) {
         None => vec![Line::styled(MESSAGE_REMOVED, theme::DIM)],
         Some("") => vec![Line::styled(NO_MESSAGE, theme::DIM)],
         Some(message) => styled_lines(message, width, Style::new()).collect(),
     };
     lines.push(Line::default());
-    let heading = if turn.entries().is_empty() {
+    let heading = if turn.entries.is_empty() {
         "No entry was written in this turn."
     } else {
         "Wrote in this turn"
     };
     lines.push(Line::styled(heading, theme::DIM));
-    for entry in turn.entries() {
-        let kind = entry.kind();
-        let id = format!(" \u{b7} #{}", entry.id());
+    for entry in &turn.entries {
+        let kind = entry.kind;
+        let id = format!(" \u{b7} #{}", entry.id);
         let room = width.saturating_sub(ENTRY_KIND_WIDTH + id.chars().count());
         lines.push(Line::from(vec![
             Span::styled(
                 format!("{:<ENTRY_KIND_WIDTH$}", kind.as_str()),
                 theme::kind(kind),
             ),
-            Span::raw(fitted(entry.title(), room)),
+            Span::raw(fitted(&entry.title, room)),
             Span::styled(id, theme::DIM),
         ]));
     }

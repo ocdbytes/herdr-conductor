@@ -16,42 +16,51 @@ fn planned() -> Report {
         "add 2 hooks",
         lines(&["hooks.Start: run start", "hooks.Stop: run stop"]),
     );
-    Report::new(false)
-        .with_part(Part::new("Program").with_file(FileChange::new(
-            "/home/me/.local/bin/herdr-conductor",
-            "add the program",
-            lines(&["a copy of /plugin/herdr-conductor"]),
-        )))
-        .with_part(
-            Part::new("First agent")
-                .with_file(hooks)
-                .with_state(PartState::Todo("Trust the hooks.".to_owned())),
-        )
-        .with_part(
-            Part::new("Second agent")
-                .with_state(PartState::LeftOut("no settings folder at /x".to_owned())),
-        )
-        .with_key(KeyState::Added("prefix+shift+c".to_owned()))
-        .with_key_file(FileChange::new(
+    Report {
+        is_done: false,
+        parts: vec![
+            Part {
+                files: vec![FileChange::new(
+                    "/home/me/.local/bin/herdr-conductor",
+                    "add the program",
+                    lines(&["a copy of /plugin/herdr-conductor"]),
+                )],
+                ..Part::new("Program")
+            },
+            Part {
+                files: vec![hooks],
+                state: PartState::Todo("Trust the hooks.".to_owned()),
+                ..Part::new("First agent")
+            },
+            Part {
+                state: PartState::LeftOut("no settings folder at /x".to_owned()),
+                ..Part::new("Second agent")
+            },
+        ],
+        key: KeyState::Added("prefix+shift+c".to_owned()),
+        key_file: Some(FileChange::new(
             "/home/me/.config/herdr/config.toml",
             "add 1 key",
             lines(&["[[keys.command]]", "key = \"prefix+shift+c\""]),
-        ))
-        .with_note("Run the reload if the key does not work.")
+        )),
+        notes: vec!["Run the reload if the key does not work.".to_owned()],
+    }
 }
 
 #[test]
 fn report_is_written_as_one_line_of_json() {
-    let report = Report::new(true)
-        .with_part(
-            Part::new("An agent")
-                .with_file(FileChange::new("/x", "2 hooks added", lines(&["a"])))
-                .with_state(PartState::Todo("Trust the hooks.".to_owned())),
-        )
-        .with_key(KeyState::Kept {
+    let report = Report {
+        parts: vec![Part {
+            files: vec![FileChange::new("/x", "2 hooks added", lines(&["a"]))],
+            state: PartState::Todo("Trust the hooks.".to_owned()),
+            ..Part::new("An agent")
+        }],
+        key: KeyState::Kept {
             key: "f5".to_owned(),
             file: "/c".to_owned(),
-        });
+        },
+        ..Report::new(true)
+    };
 
     assert_eq!(
         report.to_string(),
@@ -61,12 +70,14 @@ fn report_is_written_as_one_line_of_json() {
 
 #[test]
 fn report_that_was_written_is_read_back() {
-    let refused = Report::new(true)
-        .with_part(Part::new("Program"))
-        .with_key(KeyState::Refused {
+    let refused = Report {
+        parts: vec![Part::new("Program")],
+        key: KeyState::Refused {
             reason: "prefix+c is the key of Herdr for new_tab.".to_owned(),
             free: lines(&["prefix+shift+c", "f5"]),
-        });
+        },
+        ..Report::new(true)
+    };
 
     for report in [planned(), refused, Report::new(true)] {
         // The command ends the line, which a reader has to take.
@@ -78,7 +89,7 @@ fn report_that_was_written_is_read_back() {
 #[test]
 fn report_lists_its_files_and_is_empty_without_one() {
     let report = planned();
-    let paths: Vec<&str> = report.files().map(FileChange::path).collect();
+    let paths: Vec<&str> = report.files().map(|file| file.path.as_str()).collect();
 
     assert_eq!(
         paths,
@@ -90,12 +101,14 @@ fn report_lists_its_files_and_is_empty_without_one() {
     );
     assert!(!report.is_empty());
     // A part without a file and a refused key change nothing.
-    let nothing = Report::new(false)
-        .with_part(Part::new("Program"))
-        .with_key(KeyState::Refused {
+    let nothing = Report {
+        parts: vec![Part::new("Program")],
+        key: KeyState::Refused {
             reason: "taken".to_owned(),
             free: Vec::new(),
-        });
+        },
+        ..Report::new(false)
+    };
     assert!(nothing.is_empty());
 }
 

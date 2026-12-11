@@ -697,9 +697,9 @@ fn install_with_report_prints_records_and_asks_nobody() {
 
     let planned = report_of(&in_home(home.path(), &["install", "--report", "--no-key"]));
 
-    assert!(!planned.is_done());
-    assert_eq!(planned.parts()[1].name(), "Claude Code");
-    assert_eq!(planned.parts()[1].files()[0].summary(), "add 3 hooks");
+    assert!(!planned.is_done);
+    assert_eq!(planned.parts[1].name, "Claude Code");
+    assert_eq!(planned.parts[1].files[0].summary, "add 3 hooks");
     // Without --yes, nothing is changed.
     assert_eq!(
         std::fs::read_to_string(&settings).unwrap(),
@@ -710,8 +710,8 @@ fn install_with_report_prints_records_and_asks_nobody() {
     let arguments = ["install", "--yes", "--report", "--no-key"];
     let done = report_of(&in_home(home.path(), &arguments));
 
-    assert!(done.is_done());
-    assert_eq!(done.parts()[1].files()[0].summary(), "3 hooks added");
+    assert!(done.is_done);
+    assert_eq!(done.parts[1].files[0].summary, "3 hooks added");
     assert!(home.path().join(".local/bin/herdr-conductor").exists());
     // Then there is nothing left to change.
     assert!(report_of(&in_home(home.path(), &arguments)).is_empty());

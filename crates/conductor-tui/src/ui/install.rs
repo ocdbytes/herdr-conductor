@@ -1,7 +1,7 @@
 //! The views of the box of the install: the files that change with the key
 //! of the pane, the exact lines, and what was done.
 
-use conductor_core::install::{FileChange, KeyState, PaneKey, PartState, Report};
+use conductor_core::install::{KeyState, PaneKey, PartState, Report};
 use ratatui::style::{Style, Stylize};
 use ratatui::text::{Line, Span};
 
@@ -46,14 +46,14 @@ pub(super) fn install_lines(
         lines.push(Line::default());
         lines.extend(file_lines(report, width, home));
     }
-    for part in report.parts() {
-        if let PartState::LeftOut(reason) = part.state() {
-            let text = format!("{} is left out: {reason}.", part.name());
+    for part in &report.parts {
+        if let PartState::LeftOut(reason) = &part.state {
+            let text = format!("{} is left out: {reason}.", part.name);
             lines.extend(styled_lines(&text, width, theme::DIM));
         }
     }
     lines.push(Line::default());
-    lines.extend(key_lines(report.key(), typed, width, home));
+    lines.extend(key_lines(&report.key, typed, width, home));
     lines
 }
 
@@ -62,7 +62,7 @@ pub(super) fn install_lines(
 fn file_lines(report: &Report, width: usize, home: Option<&str>) -> Vec<Line<'static>> {
     let files: Vec<(String, &str)> = report
         .files()
-        .map(|file| (short_path(file.path(), home), file.summary()))
+        .map(|file| (short_path(&file.path, home), file.summary.as_str()))
         .collect();
     let summaries = files.iter().map(|(_, summary)| summary.chars().count());
     // Two columns are between a path and its change.
@@ -154,9 +154,9 @@ pub(super) fn exact_lines(report: &Report, width: usize, home: Option<&str>) -> 
         if !lines.is_empty() {
             lines.push(Line::default());
         }
-        let path = short_path(file.path(), home);
+        let path = short_path(&file.path, home);
         lines.extend(styled_lines(&path, width, theme::STRONG));
-        for line in file.lines() {
+        for line in &file.lines {
             // A long line goes on under its text, not under the sign.
             let sign = vec![Span::styled("+ ", theme::GOOD)];
             lines.extend(labelled_lines(sign, line, theme::GOOD, width));
@@ -177,26 +177,30 @@ pub(super) fn done_lines(report: &Report, width: usize) -> Vec<Line<'static>> {
         labelled_lines(label, detail, detail_style, width)
     };
     let mut lines = Vec::new();
-    for part in report.parts() {
-        let changes: Vec<&str> = part.files().iter().map(FileChange::summary).collect();
+    for part in &report.parts {
+        let changes: Vec<&str> = part
+            .files
+            .iter()
+            .map(|file| file.summary.as_str())
+            .collect();
         let changes = if changes.is_empty() {
             "no change".to_owned()
         } else {
             changes.join(", ")
         };
-        match part.state() {
+        match &part.state {
             PartState::Todo(step) => {
-                lines.extend(row("to do", theme::WARN, part.name(), step, Style::new()));
+                lines.extend(row("to do", theme::WARN, &part.name, step, Style::new()));
                 lines.extend(row("", theme::DIM, "", &changes, theme::DIM));
             }
             PartState::LeftOut(reason) => {
-                lines.extend(row("left out", theme::DIM, part.name(), reason, theme::DIM));
+                lines.extend(row("left out", theme::DIM, &part.name, reason, theme::DIM));
             }
             // Nothing stands in the way, or a state that a later version adds.
-            _ => lines.extend(row("done", theme::GOOD, part.name(), &changes, theme::DIM)),
+            _ => lines.extend(row("done", theme::GOOD, &part.name, &changes, theme::DIM)),
         }
     }
-    let (state, style, detail) = match report.key() {
+    let (state, style, detail) = match &report.key {
         KeyState::Added(key) => (
             "done",
             theme::GOOD,
@@ -224,7 +228,7 @@ pub(super) fn done_lines(report: &Report, width: usize) -> Vec<Line<'static>> {
     let under = vec![Span::raw("      ")];
     let joins = "The first one joins a bucket called main.";
     lines.extend(labelled_lines(under, joins, theme::DIM, width));
-    for note in report.notes() {
+    for note in &report.notes {
         lines.push(Line::default());
         lines.extend(styled_lines(note, width, theme::DIM));
     }

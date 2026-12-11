@@ -291,7 +291,7 @@ fn each_kind_has_its_settings_folder_and_its_hooks_file() {
     let home = Path::new("/home/me");
 
     let claude_dir = claude().config_dir();
-    assert_eq!(claude_dir.variable(), "CLAUDE_CONFIG_DIR");
+    assert_eq!(claude_dir.variable, "CLAUDE_CONFIG_DIR");
     assert_eq!(
         claude_dir.resolve(None, home),
         Path::new("/home/me/.claude")
@@ -301,7 +301,7 @@ fn each_kind_has_its_settings_folder_and_its_hooks_file() {
     assert_eq!(claude().after_install(), None);
 
     let codex_dir = codex().config_dir();
-    assert_eq!(codex_dir.variable(), "CODEX_HOME");
+    assert_eq!(codex_dir.variable, "CODEX_HOME");
     assert_eq!(codex_dir.resolve(None, home), Path::new("/home/me/.codex"));
     // An empty value of the variable is no folder.
     assert_eq!(

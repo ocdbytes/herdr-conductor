@@ -170,7 +170,7 @@ impl Setup {
         let added: Result<(), conductor_db::Error> = with_snapshot(&client, |herdr| {
             let workspace = NewWorkspace::new(&self.workspace, &folder, "benchmark");
             database.create_bucket(&workspace, &name, herdr, now)?;
-            let Some(bucket) = database.buckets()?.first().map(|bucket| bucket.id()) else {
+            let Some(bucket) = database.buckets()?.first().map(|bucket| bucket.id) else {
                 return Ok(());
             };
             // As the pane does it for an agent that the user adds.

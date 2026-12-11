@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use conductor_core::agent::{AgentKind, Harness};
-use conductor_core::entry::{Entry, EntryId};
+use conductor_core::entry::EntryId;
 use conductor_core::hook::{HookInputError, ToolUse};
 use conductor_core::id::{PaneId, SessionId};
 use conductor_core::member::{Arrival, Caller, NewMember};
@@ -108,19 +108,21 @@ pub fn start(
 ) -> Result<Start, Error> {
     let input = invocation.harness.session_start(input)?;
     let pane = client.pane_get(invocation.pane)?;
-    let workspace = client.workspace_get(pane.workspace_id())?;
+    let workspace = client.workspace_get(&pane.workspace_id)?;
 
     let member = NewMember::new(
-        pane.pane_id(),
-        pane.terminal_id(),
-        Some(input.session_id()),
+        &pane.pane_id,
+        &pane.terminal_id,
+        Some(&input.session_id),
         invocation.kind,
     );
-    let arrival = Arrival::new(member, input.source())
-        .with_subagent(input.is_subagent())
-        .with_outer_session(invocation.outer_session)
-        .with_herdr_session(pane.agent_session());
-    let workspace = workspace.to_new_workspace(Some(input.cwd()))?;
+    let arrival = Arrival {
+        subagent: input.subagent,
+        outer_session: invocation.outer_session,
+        herdr_session: pane.agent_session.as_ref(),
+        ..Arrival::new(member, input.source)
+    };
+    let workspace = workspace.to_new_workspace(Some(&input.cwd))?;
     let membership = with_snapshot(client, |herdr| {
         database.start_session(&workspace, &arrival, herdr, now)
     })??;
@@ -128,7 +130,7 @@ pub fn start(
     let text = match membership {
         Membership::Joined | Membership::Known(_) => {
             // The member has the session and the pane of this start now.
-            let member = Caller::new(Some(input.session_id()), Some(pane.pane_id()));
+            let member = Caller::new(Some(&input.session_id), Some(&pane.pane_id));
             briefing_text(&member, invocation, database, now)?
         }
         Membership::NotMember | Membership::SideSession => None,
@@ -163,8 +165,8 @@ pub fn tool(
     let tool_use = invocation.harness.tool_use(input)?;
     // Before the first write, so that an error here changes nothing.
     let program = invocation.program_word()?;
-    let caller = Caller::new(Some(tool_use.session_id()), Some(invocation.pane))
-        .with_subagent(tool_use.agent_id());
+    let caller = Caller::new(Some(&tool_use.session_id), Some(invocation.pane))
+        .with_subagent(tool_use.agent_id.as_deref());
 
     // A member that the user added in the pane has had no session start.
     let started = database.start_context(&caller, now)?;
@@ -198,7 +200,7 @@ fn tool_answer(
         pending = pending.with_briefing(database.briefing(caller)?);
     }
     pending = pending.with_news(database.unannounced_entries(caller)?);
-    for access in tool_use.accesses() {
+    for access in &tool_use.accesses {
         // A file can be new, so its folder decides the repository.
         if let Some(folder) = access.path().parent()
             && let Some(file) =
@@ -217,8 +219,8 @@ fn tool_answer(
     };
 
     // Record what was given, and answer.
-    database.record(caller, notice.titles(), Form::Title, now)?;
-    database.record(caller, notice.entries(), Form::Pushed, now)?;
+    database.record(caller, &notice.titles, Form::Title, now)?;
+    database.record(caller, &notice.entries, Form::Pushed, now)?;
     Ok(Some(invocation.harness.tool_answer(&notice.answer())))
 }
 
@@ -240,8 +242,8 @@ pub fn stop(
     now: Timestamp,
 ) -> Result<bool, Error> {
     let turn = invocation.harness.turn_end(input)?;
-    let caller = Caller::new(Some(turn.session_id()), Some(invocation.pane));
-    let is_stored = database.record_turn(&caller, turn.message(), now)?;
+    let caller = Caller::new(Some(&turn.session_id), Some(invocation.pane));
+    let is_stored = database.record_turn(&caller, &turn.message, now)?;
     database.release_claims(&caller, now)?;
     Ok(is_stored)
 }
@@ -258,7 +260,10 @@ fn briefing_text(
     };
     let limit = invocation.harness.hook_output_limit();
     let (text, listed) = briefing.text(&invocation.program_word()?, limit);
-    let titles: Vec<EntryId> = briefing.entries()[..listed].iter().map(Entry::id).collect();
+    let titles: Vec<EntryId> = briefing.entries[..listed]
+        .iter()
+        .map(|entry| entry.id)
+        .collect();
     database.record(member, &titles, Form::Title, now)?;
     Ok(Some(text))
 }

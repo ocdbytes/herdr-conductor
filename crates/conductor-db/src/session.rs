@@ -56,21 +56,21 @@ impl Database {
         // The write lock comes before the checks, so two agents that start
         // at the same time cannot both find the workspace unknown.
         self.write(|transaction| {
-            let agent = arrival.member();
+            let agent = arrival.member;
 
             reconcile(transaction, herdr, now)?;
             // Read after `reconcile`, which gave the members the pane and
             // terminal IDs that they have now: `allocate` compares those
             // with the IDs of the agent.
-            let related = related_members(transaction, agent)?;
+            let related = related_members(transaction, &agent)?;
             let membership = match arrival.allocate(&related.members) {
                 Allocation::Side => Membership::SideSession,
                 Allocation::Known { index, identity } => {
-                    update_member(transaction, related.ids[index], agent, now)?;
+                    update_member(transaction, related.ids[index], &agent, now)?;
                     Membership::Known(identity)
                 }
                 Allocation::Unknown => {
-                    if join_first(transaction, workspace, agent, now)? {
+                    if join_first(transaction, workspace, &agent, now)? {
                         Membership::Joined
                     } else {
                         Membership::NotMember
@@ -164,7 +164,7 @@ pub(crate) fn reconcile(
     let mut statement = connection
         .prepare("SELECT id, pane_id, terminal_id, session_id FROM member ORDER BY id")?;
     let stored = read_members(&mut statement, [])?;
-    let statuses = locate(&stored.members, herdr.panes());
+    let statuses = locate(&stored.members, herdr.panes);
 
     // Two passes: every member that changes first gives up its pane, so no
     // member holds a pane ID that the second pass gives to another one.
@@ -178,10 +178,10 @@ pub(crate) fn reconcile(
     }
     for (id, status) in stored.ids.iter().zip(&statuses) {
         if let MemberPaneStatus::Changed(index) = status {
-            let pane = herdr.panes()[*index];
+            let pane = herdr.panes[*index];
             connection.execute(
                 "UPDATE member SET pane_id = ?2, terminal_id = ?3 WHERE id = ?1",
-                (id, pane.pane_id().as_str(), pane.terminal_id().as_str()),
+                (id, pane.pane_id.as_str(), pane.terminal_id.as_str()),
             )?;
         }
     }
@@ -201,8 +201,8 @@ fn related_members(connection: &Connection, agent: &NewMember<'_>) -> rusqlite::
     read_members(
         &mut statement,
         (
-            agent.session_id().map(SessionId::as_str),
-            agent.terminal_id().as_str(),
+            agent.session_id.map(SessionId::as_str),
+            agent.terminal_id.as_str(),
         ),
     )
 }
@@ -217,7 +217,7 @@ fn update_member(
     connection.execute(
         "UPDATE member SET pane_id = NULL, terminal_id = NULL
          WHERE id <> ?1 AND (pane_id = ?2 OR terminal_id = ?3)",
-        (id, agent.pane_id().as_str(), agent.terminal_id().as_str()),
+        (id, agent.pane_id.as_str(), agent.terminal_id.as_str()),
     )?;
     connection.execute(
         "UPDATE member
@@ -225,10 +225,10 @@ fn update_member(
          WHERE id = ?1",
         (
             id,
-            agent.pane_id().as_str(),
-            agent.terminal_id().as_str(),
-            agent.session_id().map(SessionId::as_str),
-            agent.kind().as_str(),
+            agent.pane_id.as_str(),
+            agent.terminal_id.as_str(),
+            agent.session_id.map(SessionId::as_str),
+            agent.kind.as_str(),
             now.as_unix_millis(),
         ),
     )?;
@@ -248,7 +248,7 @@ fn join_first(
     }
     // The user decides in the pane whether an archived bucket comes back. A
     // member cannot change its bucket, so the agent joins none before that.
-    if !read_archived(connection, workspace.folder())?.is_empty() {
+    if !read_archived(connection, workspace.folder)?.is_empty() {
         return Ok(false);
     }
 

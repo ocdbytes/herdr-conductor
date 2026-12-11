@@ -176,12 +176,16 @@ impl DocField {
 /// An agent that the user wants to add to a bucket, as Herdr reports it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Candidate {
-    pane: PaneId,
-    terminal: TerminalId,
-    session: Option<SessionId>,
-    kind: AgentKind,
+    /// The pane of the agent.
+    pub pane: PaneId,
+    /// The terminal in the pane of the agent.
+    pub terminal: TerminalId,
+    /// The agent's own session ID, if Herdr reports one.
+    pub session: Option<SessionId>,
+    /// The kind of the agent.
+    pub kind: AgentKind,
     /// How a message names the agent.
-    label: String,
+    pub label: String,
 }
 
 /// What a key did in a box.
@@ -200,21 +204,6 @@ pub(super) enum Step {
 }
 
 impl Candidate {
-    /// Returns how a message names the agent: its pane and its kind.
-    pub fn label(&self) -> &str {
-        &self.label
-    }
-
-    /// Returns the pane of the agent.
-    pub(crate) fn pane(&self) -> &PaneId {
-        &self.pane
-    }
-
-    /// Returns the kind of the agent.
-    pub(crate) fn kind(&self) -> AgentKind {
-        self.kind
-    }
-
     /// Returns the agent as the member that it becomes.
     pub(crate) fn member(&self) -> NewMember<'_> {
         NewMember::new(&self.pane, &self.terminal, self.session.as_ref(), self.kind)
@@ -222,13 +211,13 @@ impl Candidate {
 
     /// Returns `agent` as a candidate, if its kind can be a member.
     pub(super) fn new(agent: &Agent) -> Option<Self> {
-        let kind: AgentKind = agent.kind()?.parse().ok()?;
+        let kind: AgentKind = agent.kind.as_deref()?.parse().ok()?;
         Some(Self {
-            pane: agent.pane_id().clone(),
-            terminal: agent.terminal_id().clone(),
-            session: agent.session_id().cloned(),
+            pane: agent.pane_id.clone(),
+            terminal: agent.terminal_id.clone(),
+            session: agent.session_id.clone(),
             kind,
-            label: format!("{} ({kind})", agent.pane_id()),
+            label: format!("{} ({kind})", agent.pane_id),
         })
     }
 }

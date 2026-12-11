@@ -56,9 +56,9 @@ fn member_is_told_its_bucket_the_other_members_and_the_open_entries() {
     );
     // Entry 1 is closed, entry 3 in the other bucket; own entries are listed.
     let titles: Vec<&str> = briefing
-        .entries()
+        .entries
         .iter()
-        .map(|entry| entry.title())
+        .map(|entry| entry.title.as_str())
         .collect();
     assert_eq!(titles, ["corrected", "from the other member"]);
     assert_eq!(db.rows(DELIVERIES).unwrap().len(), 0);

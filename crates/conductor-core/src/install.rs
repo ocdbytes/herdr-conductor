@@ -84,19 +84,16 @@ const HERDR_KEYS: [(&str, &str); 37] = [
 /// and the `herdr-conductor hook` command that runs at the event.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Hook {
-    event: &'static str,
-    command: &'static str,
+    /// The name of the event in the settings of the agent.
+    pub event: &'static str,
+    /// The word after `herdr-conductor hook` in the command of the hook.
+    pub command: &'static str,
 }
 
 impl Hook {
     /// Describes the hook for `event` that runs `herdr-conductor hook <command>`.
     pub const fn new(event: &'static str, command: &'static str) -> Self {
         Self { event, command }
-    }
-
-    /// Returns the name of the event in the settings of the agent.
-    pub fn event(&self) -> &'static str {
-        self.event
     }
 
     /// Returns the command line of the hook for an agent of `kind`.
@@ -123,8 +120,10 @@ impl Hook {
 /// The folder in which an agent keeps its settings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ConfigDir {
-    variable: &'static str,
-    default: &'static str,
+    /// The name of the environment variable that moves the folder.
+    pub variable: &'static str,
+    /// The folder in the home folder of the user, without the variable.
+    pub default: &'static str,
 }
 
 impl ConfigDir {
@@ -132,11 +131,6 @@ impl ConfigDir {
     /// unless the environment variable `variable` names another one.
     pub const fn new(variable: &'static str, default: &'static str) -> Self {
         Self { variable, default }
-    }
-
-    /// Returns the name of the environment variable that moves the folder.
-    pub fn variable(&self) -> &'static str {
-        self.variable
     }
 
     /// Returns the folder. `value` is the value of [`ConfigDir::variable`],

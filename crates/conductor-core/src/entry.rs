@@ -478,24 +478,39 @@ impl NewEntry {
 /// rules can change after an entry was stored.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Entry {
-    id: EntryId,
-    kind: EntryKind,
-    title: String,
-    statement: String,
-    reason: Option<String>,
-    scope: Vec<String>,
-    /// The folder that the patterns of the scope are named from.
-    root: String,
-    doc_path: Option<String>,
-    author: Option<Member>,
-    created_at: Timestamp,
-    replaced_by: Option<EntryId>,
-    is_closed: bool,
+    /// The ID of the entry.
+    pub id: EntryId,
+    /// The kind of the entry.
+    pub kind: EntryKind,
+    /// The title.
+    pub title: String,
+    /// The statement.
+    pub statement: String,
+    /// The reason, if the entry has one.
+    pub reason: Option<String>,
+    /// The patterns that the entry applies to. The single pattern `*` is the
+    /// whole bucket.
+    pub scope: Vec<String>,
+    /// The folder that the patterns of the scope are named from, as an
+    /// absolute path.
+    pub root: String,
+    /// The absolute path of the document of a `doc` entry.
+    pub doc_path: Option<String>,
+    /// The member that wrote the entry, as it is stored now. An entry that
+    /// the user wrote has none.
+    pub author: Option<Member>,
+    /// The time at which the entry was written.
+    pub created_at: Timestamp,
+    /// The entry that corrects this one, if it was replaced.
+    pub replaced_by: Option<EntryId>,
+    /// Whether the entry is closed. Agents do not act on a closed entry.
+    pub is_closed: bool,
 }
 
 impl Entry {
     /// Describes the stored entry `id`, written at the time `created_at`. It
-    /// is open, and it has no reason, no document and no author.
+    /// is open, and it has no reason, no document and no author. The
+    /// patterns of its scope are named from the root of the file system.
     pub fn new(
         id: EntryId,
         kind: EntryKind,
@@ -518,92 +533,6 @@ impl Entry {
             replaced_by: None,
             is_closed: false,
         }
-    }
-
-    /// Sets the member that wrote the entry.
-    #[must_use]
-    pub fn with_author(mut self, author: Member) -> Self {
-        self.author = Some(author);
-        self
-    }
-
-    /// Sets the reason.
-    #[must_use]
-    pub fn with_reason(mut self, reason: impl Into<String>) -> Self {
-        self.reason = Some(reason.into());
-        self
-    }
-
-    /// Sets the absolute path of the document.
-    #[must_use]
-    pub fn with_doc_path(mut self, path: impl Into<String>) -> Self {
-        self.doc_path = Some(path.into());
-        self
-    }
-
-    /// Marks the entry as closed. `replaced_by` is the entry that corrects
-    /// it, if one does.
-    #[must_use]
-    pub fn closed(mut self, replaced_by: Option<EntryId>) -> Self {
-        self.is_closed = true;
-        self.replaced_by = replaced_by;
-        self
-    }
-
-    /// Returns the ID of the entry.
-    pub fn id(&self) -> EntryId {
-        self.id
-    }
-
-    /// Returns the kind of the entry.
-    pub fn kind(&self) -> EntryKind {
-        self.kind
-    }
-
-    /// Returns the title.
-    pub fn title(&self) -> &str {
-        &self.title
-    }
-
-    /// Returns the statement.
-    pub fn statement(&self) -> &str {
-        &self.statement
-    }
-
-    /// Returns the reason, if the entry has one.
-    pub fn reason(&self) -> Option<&str> {
-        self.reason.as_deref()
-    }
-
-    /// Returns the patterns that the entry applies to. The single pattern
-    /// `*` is the whole bucket.
-    pub fn scope(&self) -> &[String] {
-        &self.scope
-    }
-
-    /// Returns the absolute path of the document of a `doc` entry.
-    pub fn doc_path(&self) -> Option<&str> {
-        self.doc_path.as_deref()
-    }
-
-    /// Returns the member that wrote the entry, as it is stored now. An
-    /// entry that the user wrote has none.
-    pub fn author(&self) -> Option<&Member> {
-        self.author.as_ref()
-    }
-
-    /// Sets the folder that the patterns of the scope are named from, as
-    /// an absolute path. Without it, that folder is the root of the file
-    /// system.
-    #[must_use]
-    pub fn with_root(mut self, root: impl Into<String>) -> Self {
-        self.root = root.into();
-        self
-    }
-
-    /// Returns the folder that the patterns of the scope are named from.
-    pub fn root(&self) -> &str {
-        &self.root
     }
 
     /// Tells whether the scope of the entry covers `file`.
@@ -667,22 +596,6 @@ impl Entry {
         self.author
             .as_ref()
             .map_or_else(|| "the user".to_owned(), Member::label)
-    }
-
-    /// Returns the time at which the entry was written.
-    pub fn created_at(&self) -> Timestamp {
-        self.created_at
-    }
-
-    /// Tells whether the entry is closed. Agents do not act on a closed
-    /// entry.
-    pub fn is_closed(&self) -> bool {
-        self.is_closed
-    }
-
-    /// Returns the entry that corrects this one, if it was replaced.
-    pub fn replaced_by(&self) -> Option<EntryId> {
-        self.replaced_by
     }
 }
 

@@ -30,23 +30,23 @@ pub(super) fn entry_lines(
     width: usize,
     now: Timestamp,
 ) -> Vec<Line<'static>> {
-    let age = short_age(now, entry.created_at());
-    let kind = format!("{:<ENTRY_KIND_WIDTH$}", entry.kind().as_str());
+    let age = short_age(now, entry.created_at);
+    let kind = format!("{:<ENTRY_KIND_WIDTH$}", entry.kind.as_str());
     // A column at each end, the kind, and a space in front of the age.
     let room = width.saturating_sub(ENTRY_KIND_WIDTH + age.chars().count() + 3);
-    let title = format!("{:<room$} ", fitted(entry.title(), room));
+    let title = format!("{:<room$} ", fitted(&entry.title, room));
     let scope = scope_text(entry);
-    let author = entry.author().map_or_else(
+    let author = entry.author.as_ref().map_or_else(
         || "you".to_owned(),
-        |author| format!("{} {}", author.kind(), session_name(contents, author)),
+        |author| format!("{} {}", author.kind, session_name(contents, author)),
     );
-    let details = format!("#{} \u{b7} {scope} \u{b7} {author}", entry.id());
+    let details = format!("#{} \u{b7} {scope} \u{b7} {author}", entry.id);
     let indent = ENTRY_KIND_WIDTH + 1;
     let room = width.saturating_sub(indent + 1);
     vec![
         Line::from(vec![
             Span::raw(" "),
-            Span::styled(kind, theme::kind(entry.kind())),
+            Span::styled(kind, theme::kind(entry.kind)),
             Span::styled(title, strong_if(is_selected)),
             Span::styled(format!("{age} "), dim(is_selected)),
         ]),
@@ -70,10 +70,10 @@ pub(super) fn turn_lines(
     width: usize,
     now: Timestamp,
 ) -> Vec<Line<'static>> {
-    let age = short_age(now, turn.ended_at());
-    let kind = turn.member().kind().as_str();
-    let name = session_name(contents, turn.member());
-    let wrote = match turn.entries().len() {
+    let age = short_age(now, turn.ended_at);
+    let kind = turn.member.kind.as_str();
+    let name = session_name(contents, &turn.member);
+    let wrote = match turn.entries.len() {
         0 => Span::styled("no entry", dim(is_selected)),
         1 => Span::styled("1 entry", theme::GOOD),
         count => Span::styled(format!("{count} entries"), theme::GOOD),
@@ -90,7 +90,7 @@ pub(super) fn turn_lines(
         Span::styled(format!("{age} "), dim(is_selected)),
     ])];
 
-    let message = match turn.message() {
+    let message = match turn.message.as_deref() {
         None => MESSAGE_REMOVED,
         Some(message) if message.trim().is_empty() => NO_MESSAGE,
         Some(message) => message,
@@ -131,10 +131,10 @@ pub(super) fn draw_members(
     bucket: &Bucket,
     now: Timestamp,
 ) -> String {
-    let members = bucket.members();
+    let members = &bucket.members;
     let width = usize::from(list.area.width);
     let columns = Columns::new(contents, &[Item::Bucket(bucket)], width);
-    let entries = contents.entries_of(bucket.id());
+    let entries = contents.entries_of(bucket.id);
     // The details start under the kind of the agent.
     let indent = Columns::LEAD - KIND_WIDTH;
     let room = width.saturating_sub(indent + 1);
@@ -144,11 +144,11 @@ pub(super) fn draw_members(
         let is_selected = index == list.cursor;
         let wrote = entries
             .iter()
-            .filter(|entry| entry.author() == Some(member));
+            .filter(|entry| entry.author.as_ref() == Some(member));
         let details = format!(
             "wrote {} \u{b7} joined {}",
             entry_count(wrote.count()),
-            age(now, member.joined_at())
+            age(now, member.joined_at)
         );
         let details = format!("{:<room$} ", fitted(&details, room));
         vec![

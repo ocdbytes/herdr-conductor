@@ -15,10 +15,14 @@ use crate::id::{IdError, SessionId};
 /// Input of the hook that runs when an agent session starts.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SessionStart {
-    session_id: SessionId,
-    cwd: PathBuf,
-    source: Source,
-    subagent: bool,
+    /// The agent's own ID of the session.
+    pub session_id: SessionId,
+    /// The working directory of the agent.
+    pub cwd: PathBuf,
+    /// How the session started.
+    pub source: Source,
+    /// Whether the hook ran inside a subagent.
+    pub subagent: bool,
 }
 
 /// How an agent session started.
@@ -51,35 +55,20 @@ impl SessionStart {
             subagent,
         }
     }
-
-    /// Returns how the session started.
-    pub fn source(&self) -> Source {
-        self.source
-    }
-
-    /// Tells whether the hook ran inside a subagent.
-    pub fn is_subagent(&self) -> bool {
-        self.subagent
-    }
-
-    /// Returns the agent's own ID of the session.
-    pub fn session_id(&self) -> &SessionId {
-        &self.session_id
-    }
-
-    /// Returns the working directory of the agent.
-    pub fn cwd(&self) -> &Path {
-        &self.cwd
-    }
 }
 
 /// Input of the hook that runs before an agent uses a tool, as
 /// [`Harness::tool_use`](crate::agent::Harness::tool_use) reads it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ToolUse {
-    session_id: SessionId,
-    agent_id: Option<String>,
-    accesses: Vec<Access>,
+    /// The agent's own ID of the session. In a subagent it is the
+    /// session of the conversation that started the subagent.
+    pub session_id: SessionId,
+    /// The ID of the subagent that uses the tool, if one does.
+    pub agent_id: Option<String>,
+    /// The files that the tool reads or changes. There is none for
+    /// a tool that does neither, or that this program does not know.
+    pub accesses: Vec<Access>,
 }
 
 /// What a tool call does to a file.
@@ -121,30 +110,16 @@ impl ToolUse {
             accesses,
         }
     }
-
-    /// Returns the agent's own ID of the session. In a subagent it is the
-    /// session of the conversation that started the subagent.
-    pub fn session_id(&self) -> &SessionId {
-        &self.session_id
-    }
-
-    /// Returns the ID of the subagent that uses the tool, if one does.
-    pub fn agent_id(&self) -> Option<&str> {
-        self.agent_id.as_deref()
-    }
-
-    /// Returns the files that the tool reads or changes. There is none for
-    /// a tool that does neither, or that this program does not know.
-    pub fn accesses(&self) -> &[Access] {
-        &self.accesses
-    }
 }
 
 /// Input of the hook that runs when an agent ends a turn.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TurnEnd {
-    session_id: SessionId,
-    message: String,
+    /// The agent's own ID of the session.
+    pub session_id: SessionId,
+    /// The final message of the turn, as the agent wrote it. It is
+    /// empty if the agent gave none.
+    pub message: String,
 }
 
 impl TurnEnd {
@@ -155,17 +130,6 @@ impl TurnEnd {
             session_id,
             message,
         }
-    }
-
-    /// Returns the agent's own ID of the session.
-    pub fn session_id(&self) -> &SessionId {
-        &self.session_id
-    }
-
-    /// Returns the final message of the turn, as the agent wrote it. It is
-    /// empty if the agent gave none.
-    pub fn message(&self) -> &str {
-        &self.message
     }
 }
 

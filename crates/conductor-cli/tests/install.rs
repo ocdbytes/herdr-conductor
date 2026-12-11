@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use conductor_cli::install::{
     Action, Environment, Error, LONG_VERSION, PROGRAM_MARKER, colored, plan, refresh,
 };
-use conductor_core::install::{FileChange, KeyState, PaneKey, PartState, Report};
+use conductor_core::install::{KeyState, PaneKey, PartState, Report};
 use conductor_fixtures::temp::TempDir;
 
 /// The user settings of Claude Code, with a hook of another program.
@@ -627,13 +627,17 @@ fn report_has_the_parts_with_their_files_and_the_key() {
 
     let planned = install.report(false);
 
-    assert!(!planned.is_done());
+    assert!(!planned.is_done);
     let parts: Vec<(&str, Vec<&str>)> = planned
-        .parts()
+        .parts
         .iter()
         .map(|part| {
-            let summaries = part.files().iter().map(FileChange::summary).collect();
-            (part.name(), summaries)
+            let summaries = part
+                .files
+                .iter()
+                .map(|file| file.summary.as_str())
+                .collect();
+            (part.name.as_str(), summaries)
         })
         .collect();
     assert_eq!(
@@ -645,31 +649,31 @@ fn report_has_the_parts_with_their_files_and_the_key() {
         ]
     );
     // A file has its path and the lines of the preview.
-    let claude = &planned.parts()[1].files()[0];
+    let claude = &planned.parts[1].files[0];
     assert_eq!(
-        claude.path(),
+        claude.path,
         home.path(".claude/settings.json").display().to_string()
     );
-    assert_eq!(claude.lines().len(), 3);
-    assert!(claude.lines()[2].ends_with("hook stop --agent claude"));
+    assert_eq!(claude.lines.len(), 3);
+    assert!(claude.lines[2].ends_with("hook stop --agent claude"));
     // Only the agent that has a step for the user says so.
-    assert_eq!(planned.parts()[1].state(), &PartState::Ready);
+    assert_eq!(planned.parts[1].state, PartState::Ready);
     assert!(matches!(
-        planned.parts()[2].state(),
+        &planned.parts[2].state,
         PartState::Todo(step) if step.contains("/hooks")
     ));
-    assert_eq!(planned.key(), &KeyState::Added("prefix+shift+c".to_owned()));
+    assert_eq!(planned.key, KeyState::Added("prefix+shift+c".to_owned()));
     let key_file = planned.files().last().unwrap();
-    assert_eq!(key_file.summary(), "add 1 key");
-    assert_eq!(key_file.lines()[0], "[[keys.command]]");
+    assert_eq!(key_file.summary, "add 1 key");
+    assert_eq!(key_file.lines[0], "[[keys.command]]");
     // What the command prints is read back as the same report.
     assert_eq!(planned.to_string().parse::<Report>().unwrap(), planned);
 
     install.apply().unwrap();
 
     let done = install.report(true);
-    assert!(done.is_done());
-    let summaries: Vec<&str> = done.files().map(FileChange::summary).collect();
+    assert!(done.is_done);
+    let summaries: Vec<&str> = done.files().map(|file| file.summary.as_str()).collect();
     assert_eq!(
         summaries,
         [
@@ -686,7 +690,7 @@ fn report_has_the_parts_with_their_files_and_the_key() {
         .report(false);
     assert!(again.is_empty());
     assert!(matches!(
-        again.key(),
+        again.key,
         KeyState::Kept { key, .. } if key == "prefix+shift+c"
     ));
 }
@@ -700,15 +704,15 @@ fn report_says_which_agent_is_left_out_and_why() {
         .unwrap()
         .report(false);
 
-    let codex = &report.parts()[2];
-    assert_eq!(codex.name(), "Codex");
-    assert!(codex.files().is_empty());
+    let codex = &report.parts[2];
+    assert_eq!(codex.name, "Codex");
+    assert!(codex.files.is_empty());
     assert!(matches!(
-        codex.state(),
+        &codex.state,
         PartState::LeftOut(reason) if reason.starts_with("no settings folder at ")
     ));
     // No key was asked for.
-    assert_eq!(report.key(), &KeyState::NoKey);
+    assert_eq!(report.key, KeyState::NoKey);
     assert_eq!(report.files().count(), 2);
 }
 
@@ -717,7 +721,7 @@ fn refused_key_comes_with_keys_that_herdr_takes() {
     let home = Home::new();
     let free_for = |asked: &str, environment: &Environment| -> Vec<String> {
         let install = plan(Action::Install, Some(&key(asked)), environment).unwrap();
-        match install.report(false).key() {
+        match install.report(false).key {
             KeyState::Refused { free, .. } => free.clone(),
             other => panic!("{asked} is not refused: {other:?}"),
         }

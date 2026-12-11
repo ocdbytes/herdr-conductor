@@ -148,8 +148,8 @@ pub fn add_member(
             .buckets()
             .map_err(io::Error::other)?
             .iter()
-            .find(|bucket| bucket.name() == name && bucket.workspace() == Some(&workspace))
-            .map(conductor_core::bucket::Bucket::id)
+            .find(|bucket| bucket.name == name && bucket.workspace.as_ref() == Some(&workspace))
+            .map(|bucket| bucket.id)
             .ok_or_else(|| io::Error::other(format!("no bucket `{name}` in {workspace}")))?;
         database
             .add_member(

@@ -67,13 +67,17 @@ impl Session {
         for running in running {
             let pane_id = PaneId::new(running.pane).unwrap();
             let terminal_id = TerminalId::new(running.terminal).unwrap();
-            let pane = Pane::new(pane_id.clone(), terminal_id.clone(), workspace_id("w1"))
-                .with_cwd("/repo");
-            let mut agent = Agent::new(pane_id, terminal_id, workspace_id("w1"), "idle")
-                .with_kind(running.kind);
-            if let Some(session) = running.session {
-                agent = agent.with_session_id(SessionId::new(session).unwrap());
-            }
+            let pane = Pane {
+                cwd: Some("/repo".into()),
+                ..Pane::new(pane_id.clone(), terminal_id.clone(), workspace_id("w1"))
+            };
+            let agent = Agent {
+                kind: Some(running.kind.to_owned()),
+                session_id: running
+                    .session
+                    .map(|session| SessionId::new(session).unwrap()),
+                ..Agent::new(pane_id, terminal_id, workspace_id("w1"), "idle")
+            };
             herdr = herdr.with_pane(pane.clone());
             panes.push(pane);
             agents.push(agent);
@@ -97,21 +101,18 @@ impl Session {
             self.buckets(),
         );
         for bucket in self.buckets() {
-            let entries = self.db.database().entries(bucket.id()).unwrap();
-            contents = contents.with_entries(bucket.id(), entries);
+            let entries = self.db.database().entries(bucket.id).unwrap();
+            contents = contents.with_entries(bucket.id, entries);
         }
         // As the program does: only the turns of the bucket that is open.
-        if let Some(bucket) = self.app.bucket_with_turns() {
-            let turns = self.db.database().turns(bucket, 200).unwrap();
-            contents = contents.with_turns(bucket, turns);
-        }
+        contents.turns = self
+            .app
+            .bucket_with_turns()
+            .map(|bucket| (bucket, self.db.database().turns(bucket, 200).unwrap()));
         // The folder of the workspace is that of its panes.
-        let contents =
-            contents.with_archived(self.db.database().archived_buckets("/repo").unwrap());
-        match &self.repo {
-            Some(repo) => contents.with_folder(repo.path().to_str().unwrap()),
-            None => contents,
-        }
+        contents.archived = self.db.database().archived_buckets("/repo").unwrap();
+        contents.folder = self.repo.as_ref().map(|repo| repo.path().to_path_buf());
+        contents
     }
 
     /// Opens the pane with `CLAUDE` in no bucket. The closed workspace `w2`
@@ -280,7 +281,7 @@ impl Session {
     fn bucket_names(&self) -> Vec<String> {
         self.buckets()
             .iter()
-            .map(|bucket| bucket.name().to_owned())
+            .map(|bucket| bucket.name.to_owned())
             .collect()
     }
 
@@ -528,7 +529,10 @@ fn enter_creates_the_bucket_in_the_workspace_of_the_pane() {
     assert_eq!(session.app.dialog(), None);
     assert_eq!(session.app.message(), Some("Created the bucket backend."));
     assert_eq!(session.bucket_names(), ["backend"]);
-    assert_eq!(session.buckets()[0].workspace(), Some(&workspace_id("w1")));
+    assert_eq!(
+        session.buckets()[0].workspace.as_ref(),
+        Some(&workspace_id("w1"))
+    );
     // The folder is the working directory of the first pane.
     assert_eq!(
         session
@@ -563,10 +567,10 @@ fn enter_creates_the_bucket_in_the_workspace_of_the_pane() {
 #[test]
 fn folder_of_a_workspace_with_a_git_worktree_is_that_of_the_worktree() {
     let mut session = Session::new(&[]);
-    session.herdr = MockClient::new().with_workspace(
-        Workspace::new(workspace_id("w1"), "fix-login")
-            .with_worktree_path("/repo/.worktrees/fix-login"),
-    );
+    session.herdr = MockClient::new().with_workspace(Workspace {
+        worktree_path: Some("/repo/.worktrees/fix-login".into()),
+        ..Workspace::new(workspace_id("w1"), "fix-login")
+    });
 
     session.create("backend");
 
@@ -730,7 +734,7 @@ fn r_on_a_bucket_asks_for_its_new_name_and_enter_renames_it() {
     assert_eq!(
         session.app.dialog(),
         Some(&Dialog::Name {
-            rename: Some(session.buckets()[0].id()),
+            rename: Some(session.buckets()[0].id),
             name: "backend".to_owned(),
             error: None,
             agent: None
@@ -799,7 +803,7 @@ fn d_asks_and_y_deletes_a_bucket_without_members() {
         session.app.dialog(),
         Some(&Dialog::Confirm {
             action: Action::DeleteBucket {
-                bucket: session.buckets()[0].id(),
+                bucket: session.buckets()[0].id,
                 name: "backend".to_owned()
             }
         })
@@ -875,7 +879,7 @@ fn a_on_an_agent_asks_for_the_bucket_and_enter_adds_the_agent_to_it() {
             agent,
             cursor: 0,
             error: None,
-        }) => assert_eq!(agent.label(), "w1:p1 (claude)"),
+        }) => assert_eq!(agent.label, "w1:p1 (claude)"),
         other => panic!("the box for a bucket is not open: {other:?}"),
     }
     assert_eq!(session.key(KeyCode::Down), Handled::Redraw);
@@ -949,7 +953,7 @@ fn a_in_a_workspace_without_a_bucket_offers_a_new_bucket_for_the_agent() {
             rename: None,
             agent: Some(agent),
             ..
-        }) => assert_eq!(agent.label(), "w1:p1 (claude)"),
+        }) => assert_eq!(agent.label, "w1:p1 (claude)"),
         other => panic!("the box for the name is not open: {other:?}"),
     }
     assert_shown(
@@ -968,7 +972,7 @@ fn a_in_a_workspace_without_a_bucket_offers_a_new_bucket_for_the_agent() {
     );
     assert_eq!(session.app.message_kind(), MessageKind::Done);
     assert_eq!(session.bucket_names(), ["backend"]);
-    assert_eq!(session.buckets()[0].members().len(), 1);
+    assert_eq!(session.buckets()[0].members.len(), 1);
 }
 
 #[test]
@@ -990,13 +994,13 @@ fn new_bucket_is_the_line_after_the_buckets_in_the_box_for_an_agent() {
         session.app.dialog(),
         Some(Dialog::Name { error: Some(_), .. })
     ));
-    assert!(session.buckets()[0].members().is_empty());
+    assert!(session.buckets()[0].members.is_empty());
 
     session.type_text("2");
     assert_eq!(session.key(KeyCode::Enter), Handled::Reload);
 
     assert_eq!(session.bucket_names(), ["backend", "backend2"]);
-    assert_eq!(session.buckets()[1].members().len(), 1);
+    assert_eq!(session.buckets()[1].members.len(), 1);
 }
 
 #[test]
@@ -1106,7 +1110,7 @@ fn colours_tell_the_state_of_the_hooks_and_of_an_agent() {
 fn tab_goes_from_the_entries_to_the_turns_to_the_members_and_back() {
     let mut session = Session::with_entries(&["first"]);
     session.end_turn("The finding is recorded.", 8);
-    let bucket = session.buckets()[0].id();
+    let bucket = session.buckets()[0].id;
     session.key(KeyCode::Enter);
     // The number of the turns is known once they are read.
     assert_shown(&session.screen(), &[" Entries 1   Turns   Members 1 "]);
@@ -1239,7 +1243,7 @@ fn a_on_the_members_asks_for_an_agent_and_enter_adds_it_to_the_bucket() {
     assert_eq!(session.key(KeyCode::Enter), Handled::Reload);
     session.key(KeyCode::Up);
     open_members(&mut session);
-    let bucket = session.buckets()[0].id();
+    let bucket = session.buckets()[0].id;
 
     assert_eq!(session.key(KeyCode::Char('a')), Handled::Redraw);
 
@@ -1268,7 +1272,7 @@ fn a_on_the_members_asks_for_an_agent_and_enter_adds_it_to_the_bucket() {
         session.app.message(),
         Some("Added w1:p2 (codex) to the bucket backend.")
     );
-    assert_eq!(session.buckets()[0].members().len(), 2);
+    assert_eq!(session.buckets()[0].members.len(), 2);
     // The pane still shows the members, with the new one.
     assert!(matches!(
         session.app.screen(),
@@ -1290,7 +1294,7 @@ fn a_on_the_members_asks_for_an_agent_and_enter_adds_it_to_the_bucket() {
 #[test]
 fn enter_on_a_bucket_shows_its_entries_and_esc_goes_back() {
     let mut session = Session::with_entries(&["first", "second"]);
-    let bucket = session.buckets()[0].id();
+    let bucket = session.buckets()[0].id;
     assert_eq!(session.app.screen(), Screen::Buckets);
     assert_shown(
         &session.screen(),
@@ -1378,7 +1382,7 @@ fn enter_on_an_entry_opens_it_in_a_box_and_esc_or_enter_closes_it() {
             recipients,
             scroll: 0,
         }) => {
-            assert_eq!(entry.title(), "first");
+            assert_eq!(entry.title, "first");
             // Its author is the only member of the bucket.
             assert!(recipients.is_empty());
         }
@@ -1479,9 +1483,9 @@ fn entry_that_was_replaced_while_its_box_is_open_stays_in_the_box() {
     let first = session
         .db
         .database()
-        .entries(session.buckets()[0].id())
+        .entries(session.buckets()[0].id)
         .unwrap()[0]
-        .id();
+        .id;
     session
         .db
         .database_mut()
@@ -1532,7 +1536,7 @@ fn t_on_a_bucket_shows_its_turns_and_esc_goes_back() {
     // The entry is written at time 5, before the turn ends.
     let mut session = Session::with_entries(&["first"]);
     session.end_turn("The finding is recorded.\nNothing else changed.", 8);
-    let bucket = session.buckets()[0].id();
+    let bucket = session.buckets()[0].id;
     assert_eq!(session.app.bucket_with_turns(), None);
 
     // The turns have to be read.
@@ -1615,10 +1619,10 @@ fn enter_on_a_turn_opens_it_in_a_box_and_esc_closes_it() {
     match session.app.dialog() {
         Some(Dialog::Turn { turn, scroll: 0 }) => {
             assert_eq!(
-                turn.message(),
+                turn.message.as_deref(),
                 Some("The finding is recorded.\nNothing else changed.")
             );
-            assert_eq!(turn.entries().len(), 1);
+            assert_eq!(turn.entries.len(), 1);
         }
         other => panic!("the box for a turn is not open: {other:?}"),
     }
@@ -1738,48 +1742,67 @@ fn usual_key() -> KeyState {
 /// what it does about the key of the pane.
 fn planned(key: KeyState) -> String {
     let stop = "hooks.Stop: /home/me/.local/bin/herdr-conductor hook stop --agent claude";
-    let mut report = Report::new(false)
-        .with_part(Part::new("Program").with_file(FileChange::new(
-            "/home/me/.local/bin/herdr-conductor",
-            "add the program",
-            lines(&["a copy of /plugin/herdr-conductor"]),
-        )))
-        .with_part(Part::new("Claude Code").with_file(FileChange::new(
-            "/home/me/.claude/settings.json",
-            "add 3 hooks",
-            lines(&[stop]),
-        )));
-    if matches!(key, KeyState::Added(_)) {
-        report = report.with_key_file(FileChange::new(
+    let key_file = matches!(key, KeyState::Added(_)).then(|| {
+        FileChange::new(
             "/home/me/.config/herdr/config.toml",
             "add 1 key",
             lines(&["[[keys.command]]", "key = \"prefix+shift+c\""]),
-        ));
+        )
+    });
+    Report {
+        parts: vec![
+            Part {
+                files: vec![FileChange::new(
+                    "/home/me/.local/bin/herdr-conductor",
+                    "add the program",
+                    lines(&["a copy of /plugin/herdr-conductor"]),
+                )],
+                ..Part::new("Program")
+            },
+            Part {
+                files: vec![FileChange::new(
+                    "/home/me/.claude/settings.json",
+                    "add 3 hooks",
+                    lines(&[stop]),
+                )],
+                ..Part::new("Claude Code")
+            },
+        ],
+        key,
+        key_file,
+        ..Report::new(false)
     }
-    report.with_key(key).to_string()
+    .to_string()
 }
 
 /// Returns what the install command prints for a program after it made its
 /// changes: the program, and an agent that has a step for the user.
 fn done() -> String {
     let step = "Codex runs a hook only after you trust it: start Codex and open /hooks.";
-    Report::new(true)
-        .with_part(Part::new("Program").with_file(FileChange::new(
-            "/home/me/.local/bin/herdr-conductor",
-            "the program added",
-            Vec::new(),
-        )))
-        .with_part(
-            Part::new("Codex")
-                .with_file(FileChange::new(
+    Report {
+        parts: vec![
+            Part {
+                files: vec![FileChange::new(
+                    "/home/me/.local/bin/herdr-conductor",
+                    "the program added",
+                    Vec::new(),
+                )],
+                ..Part::new("Program")
+            },
+            Part {
+                files: vec![FileChange::new(
                     "/home/me/.codex/hooks.json",
                     "3 hooks added",
                     Vec::new(),
-                ))
-                .with_state(PartState::Todo(step.to_owned())),
-        )
-        .with_key(usual_key())
-        .to_string()
+                )],
+                state: PartState::Todo(step.to_owned()),
+                ..Part::new("Codex")
+            },
+        ],
+        key: usual_key(),
+        ..Report::new(true)
+    }
+    .to_string()
 }
 
 /// Returns whether the box of the install shows the exact lines, and its
@@ -2096,13 +2119,20 @@ fn box_of_an_install_with_nothing_to_change_does_not_ask() {
     let mut session = Session::new(&[CLAUDE]);
     session.key(KeyCode::Char('i'));
     let left_out = PartState::LeftOut("no settings folder at /home/me/.codex".to_owned());
-    let nothing = Report::new(false)
-        .with_part(Part::new("Program"))
-        .with_part(Part::new("Codex").with_state(left_out))
-        .with_key(KeyState::Kept {
+    let nothing = Report {
+        parts: vec![
+            Part::new("Program"),
+            Part {
+                state: left_out,
+                ..Part::new("Codex")
+            },
+        ],
+        key: KeyState::Kept {
             key: "f5".to_owned(),
             file: "/home/me/.config/herdr/config.toml".to_owned(),
-        });
+        },
+        ..Report::new(false)
+    };
 
     session.app.show_install(nothing.to_string());
 
@@ -2141,7 +2171,7 @@ fn o_without_an_archived_bucket_says_so() {
 #[test]
 fn o_lists_the_archived_buckets_and_enter_brings_one_back_to_the_workspace() {
     let mut session = Session::with_archived_bucket();
-    assert!(session.buckets()[0].workspace().is_none());
+    assert!(session.buckets()[0].workspace.is_none());
     assert_shown(
         &session.screen(),
         &[
@@ -2173,16 +2203,16 @@ fn o_lists_the_archived_buckets_and_enter_brings_one_back_to_the_workspace() {
     );
     let buckets = session.buckets();
     assert_eq!(buckets.len(), 1);
-    assert_eq!(buckets[0].workspace(), Some(&workspace_id("w1")));
-    let entries = session.db.database().entries(buckets[0].id()).unwrap();
+    assert_eq!(buckets[0].workspace.as_ref(), Some(&workspace_id("w1")));
+    let entries = session.db.database().entries(buckets[0].id).unwrap();
     assert_eq!(entries.len(), 1);
-    assert!(session.contents().archived().is_empty());
+    assert!(session.contents().archived.is_empty());
 
     // The agent of the workspace is added to it as to every bucket.
     session.key(KeyCode::Down);
     session.key(KeyCode::Char('a'));
     assert_eq!(session.key(KeyCode::Enter), Handled::Reload);
-    assert_eq!(session.buckets()[0].members().len(), 2);
+    assert_eq!(session.buckets()[0].members.len(), 2);
 }
 
 #[test]
@@ -2200,7 +2230,7 @@ fn archived_bucket_whose_name_the_workspace_has_keeps_the_box_open_with_the_reas
             "Not re-attached: this workspace already has a bucket named old. Rename that one first."
         )
     );
-    assert_eq!(session.contents().archived().len(), 1);
+    assert_eq!(session.contents().archived.len(), 1);
 }
 
 #[test]
@@ -2211,8 +2241,8 @@ fn esc_closes_the_box_of_the_archived_buckets_and_brings_nothing_back() {
     assert_eq!(session.key(KeyCode::Esc), Handled::Redraw);
 
     assert_eq!(session.app.dialog(), None);
-    assert_eq!(session.contents().archived().len(), 1);
-    assert!(session.buckets()[0].workspace().is_none());
+    assert_eq!(session.contents().archived.len(), 1);
+    assert!(session.buckets()[0].workspace.is_none());
 }
 
 // The form for a `doc` entry.
@@ -2500,7 +2530,7 @@ fn d_on_a_turn_asks_and_y_removes_its_message() {
     let mut session = Session::with_entries(&[]);
     session.end_turn("The key is sk-123.", 8);
     session.key(KeyCode::Char('t'));
-    let turn = session.contents().turns_of(session.buckets()[0].id())[0].id();
+    let turn = session.contents().turns_of(session.buckets()[0].id)[0].id;
 
     assert_eq!(session.key(KeyCode::Char('d')), Handled::Redraw);
     assert_eq!(
@@ -2564,7 +2594,7 @@ fn d_in_a_bucket_without_turns_says_so() {
 #[test]
 fn d_in_the_box_of_the_archived_buckets_asks_and_y_dismisses_one() {
     let mut session = Session::with_archived_bucket();
-    let archived = session.contents().archived()[0].id();
+    let archived = session.contents().archived[0].id;
     session.key(KeyCode::Char('o'));
 
     assert_eq!(session.key(KeyCode::Char('d')), Handled::Redraw);
@@ -2583,7 +2613,7 @@ fn d_in_the_box_of_the_archived_buckets_asks_and_y_dismisses_one() {
         session.app.message(),
         Some("Dismissed the archived bucket old.")
     );
-    assert!(session.contents().archived().is_empty());
+    assert!(session.contents().archived.is_empty());
     // The offer is gone from the first screen, and `o` has nothing to list.
     session.key(KeyCode::Up);
     assert!(!session.screen().contains("can be re-attached"));
@@ -2603,5 +2633,5 @@ fn any_other_key_than_y_keeps_the_archived_bucket_on_offer() {
     assert_eq!(session.key(KeyCode::Char('n')), Handled::Redraw);
 
     assert_eq!(session.app.dialog(), None);
-    assert_eq!(session.contents().archived().len(), 1);
+    assert_eq!(session.contents().archived.len(), 1);
 }

@@ -86,7 +86,7 @@ fn unread_by_b(db: &TempDatabase) -> Vec<EntryId> {
         .database()
         .unread_entries(&Caller::new(Some(&session), None), &file)
         .unwrap();
-    entries.iter().map(|entry| entry.id()).collect()
+    entries.iter().map(|entry| entry.id).collect()
 }
 
 #[test]
@@ -115,7 +115,7 @@ fn claim_is_given_to_another_member_that_changes_a_file_of_it() {
     let id = write(&mut db, "a", &claim(None), minutes_ago(1));
 
     assert_eq!(unread_by_b(&db), [id]);
-    let bucket = db.database().buckets().unwrap()[0].id();
+    let bucket = db.database().buckets().unwrap()[0].id;
     assert_eq!(db.database().entries(bucket).unwrap().len(), 1);
 }
 
@@ -127,10 +127,10 @@ fn claim_whose_time_is_over_is_not_live() {
     let long = write(&mut db, "a", &claim(Some("12h")), minutes_ago(5 * 60));
 
     assert_eq!(unread_by_b(&db), [long]);
-    let bucket = db.database().buckets().unwrap()[0].id();
+    let bucket = db.database().buckets().unwrap()[0].id;
     let listed = db.database().entries(bucket).unwrap();
     assert_eq!(listed.len(), 1);
-    assert_eq!(listed[0].id(), long);
+    assert_eq!(listed[0].id, long);
 
     // In full, the claim reads as closed. No row was changed for that.
     let session = SessionId::new("b").unwrap();
@@ -141,7 +141,7 @@ fn claim_whose_time_is_over_is_not_live() {
     let Fetching::Found(entry) = fetching else {
         panic!("the claim is not found: {fetching:?}");
     };
-    assert!(entry.is_closed());
+    assert!(entry.is_closed);
     assert_eq!(
         db.rows("SELECT count(*) FROM entry WHERE closed_at IS NOT NULL")
             .unwrap(),

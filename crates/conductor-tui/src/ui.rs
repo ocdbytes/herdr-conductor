@@ -182,7 +182,12 @@ pub fn draw(
         Ok(_) if app.install_is_needed() => Hooks::Off,
         Ok(_) => Hooks::On,
     };
-    let top = top_line(workspace_name, bucket.map(Bucket::name), hooks, width);
+    let top = top_line(
+        workspace_name,
+        bucket.map(|bucket| bucket.name.as_str()),
+        hooks,
+        width,
+    );
     frame.render_widget(top, top_area);
     frame.render_widget(Paragraph::new(notices), notices_area);
 
@@ -196,7 +201,7 @@ pub fn draw(
             };
             let (keys, position) = match tab {
                 Tab::Entries => {
-                    let entries = contents.entries_of(bucket.id());
+                    let entries = contents.entries_of(bucket.id);
                     let empty = " This bucket has no entries.";
                     let position = list.draw(frame, entries.len(), ENTRY_LINES, empty, |index| {
                         entry_lines(contents, &entries[index], index == cursor, width, now)
@@ -204,7 +209,7 @@ pub fn draw(
                     (ENTRY_KEYS.to_vec(), position)
                 }
                 Tab::Turns => {
-                    let turns = contents.turns_of(bucket.id());
+                    let turns = contents.turns_of(bucket.id);
                     let empty = " This bucket has no turns yet.";
                     let position = list.draw(frame, turns.len(), TURN_LINES, empty, |index| {
                         turn_lines(contents, &turns[index], index == cursor, width, now)
@@ -320,13 +325,13 @@ fn tab_lines(open: Tab, contents: &Contents, bucket: &Bucket, width: usize) -> V
             Span::styled(name, theme::DIM)
         }
     };
-    let entries = format!("Entries {}", contents.entries_of(bucket.id()).len());
+    let entries = format!("Entries {}", contents.entries_of(bucket.id).len());
     // The turns are read only while their tab is open.
     let turns = match open {
-        Tab::Turns => format!("Turns {}", contents.turns_of(bucket.id()).len()),
+        Tab::Turns => format!("Turns {}", contents.turns_of(bucket.id).len()),
         Tab::Entries | Tab::Members => "Turns".to_owned(),
     };
-    let members = format!("Members {}", bucket.members().len());
+    let members = format!("Members {}", bucket.members.len());
     let tabs = Line::from(vec![
         Span::raw(" "),
         tab(entries, open == Tab::Entries),
@@ -377,10 +382,10 @@ fn notices(contents: Option<&Contents>, install_needed: bool, width: usize) -> V
         lines.push(notice(true, text, Some(("i", "install")), width));
     }
     if let Some(contents) = contents {
-        if let Some(text) = archived_note(contents.archived()) {
+        if let Some(text) = archived_note(&contents.archived) {
             lines.push(notice(true, text, Some(("o", "re-attach")), width));
         }
-        if let Some(text) = same_folder_note(contents.same_folder()) {
+        if let Some(text) = same_folder_note(&contents.same_folder) {
             lines.push(notice(false, text, None, width));
         }
     }
@@ -422,9 +427,9 @@ fn notice(
 fn same_folder_note(others: &[OpenWorkspace]) -> Option<String> {
     let names: Vec<String> = others
         .iter()
-        .map(|other| match other.label() {
-            "" => other.herdr_id().to_string(),
-            label => format!("{label} ({})", other.herdr_id()),
+        .map(|other| match other.label.as_str() {
+            "" => other.herdr_id.to_string(),
+            label => format!("{label} ({})", other.herdr_id),
         })
         .collect();
     Some(match names.as_slice() {
@@ -447,7 +452,7 @@ fn archived_note(archived: &[ArchivedBucket]) -> Option<String> {
         [] => None,
         [bucket] => Some(format!(
             "The archived bucket {} of this folder can be re-attached.",
-            bucket.name()
+            bucket.name
         )),
         _ => Some(format!(
             "{} archived buckets of this folder can be re-attached.",

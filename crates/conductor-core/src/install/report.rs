@@ -29,11 +29,16 @@ use serde::{Deserialize, Serialize};
 /// `{"refused": {"reason": .., "free": [..]}}`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Report {
-    is_done: bool,
-    parts: Vec<Part>,
-    key: KeyState,
-    key_file: Option<FileChange>,
-    notes: Vec<String>,
+    /// Whether the changes were made.
+    pub is_done: bool,
+    /// The parts: the program and the agents.
+    pub parts: Vec<Part>,
+    /// What the install does about the key of the pane.
+    pub key: KeyState,
+    /// The file that gets or loses the key of the pane.
+    pub key_file: Option<FileChange>,
+    /// What the user has to know besides the parts and the key.
+    pub notes: Vec<String>,
 }
 
 impl Report {
@@ -48,56 +53,6 @@ impl Report {
             key_file: None,
             notes: Vec::new(),
         }
-    }
-
-    /// Returns the report with `part` after its other parts.
-    #[must_use]
-    pub fn with_part(mut self, part: Part) -> Self {
-        self.parts.push(part);
-        self
-    }
-
-    /// Returns the report with `key` as what the install does about the key
-    /// of the pane.
-    #[must_use]
-    pub fn with_key(mut self, key: KeyState) -> Self {
-        self.key = key;
-        self
-    }
-
-    /// Returns the report with `file` as the file that gets or loses the
-    /// key of the pane.
-    #[must_use]
-    pub fn with_key_file(mut self, file: FileChange) -> Self {
-        self.key_file = Some(file);
-        self
-    }
-
-    /// Returns the report with `note` after its other notes.
-    #[must_use]
-    pub fn with_note(mut self, note: impl Into<String>) -> Self {
-        self.notes.push(note.into());
-        self
-    }
-
-    /// Tells whether the changes were made.
-    pub fn is_done(&self) -> bool {
-        self.is_done
-    }
-
-    /// Returns the parts: the program and the agents.
-    pub fn parts(&self) -> &[Part] {
-        &self.parts
-    }
-
-    /// Returns what the install does about the key of the pane.
-    pub fn key(&self) -> &KeyState {
-        &self.key
-    }
-
-    /// Returns what the user has to know besides the parts and the key.
-    pub fn notes(&self) -> &[String] {
-        &self.notes
     }
 
     /// Returns every file that changes: the files of the parts, then the
@@ -131,9 +86,13 @@ impl FromStr for Report {
 /// One part of an install: the program, or the settings of one agent.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Part {
-    name: String,
-    files: Vec<FileChange>,
-    state: PartState,
+    /// The name of the part, such as the name of an agent.
+    pub name: String,
+    /// The files that the part changes. There is none if the part
+    /// is installed already, or if it is left out.
+    pub files: Vec<FileChange>,
+    /// What stands between the part and its use.
+    pub state: PartState,
 }
 
 impl Part {
@@ -146,36 +105,6 @@ impl Part {
             files: Vec::new(),
             state: PartState::default(),
         }
-    }
-
-    /// Returns the part with `file` after its other files.
-    #[must_use]
-    pub fn with_file(mut self, file: FileChange) -> Self {
-        self.files.push(file);
-        self
-    }
-
-    /// Returns the part with the state `state`.
-    #[must_use]
-    pub fn with_state(mut self, state: PartState) -> Self {
-        self.state = state;
-        self
-    }
-
-    /// Returns the name of the part, such as the name of an agent.
-    pub fn name(&self) -> &str {
-        &self.name
-    }
-
-    /// Returns the files that the part changes. There is none if the part
-    /// is installed already, or if it is left out.
-    pub fn files(&self) -> &[FileChange] {
-        &self.files
-    }
-
-    /// Returns what stands between the part and its use.
-    pub fn state(&self) -> &PartState {
-        &self.state
     }
 }
 
@@ -196,9 +125,12 @@ pub enum PartState {
 /// A file that an install changes.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FileChange {
-    path: String,
-    summary: String,
-    lines: Vec<String>,
+    /// The path of the file.
+    pub path: String,
+    /// The change in a few words.
+    pub summary: String,
+    /// The lines that the file gets or loses.
+    pub lines: Vec<String>,
 }
 
 impl FileChange {
@@ -212,21 +144,6 @@ impl FileChange {
             summary: summary.into(),
             lines,
         }
-    }
-
-    /// Returns the path of the file.
-    pub fn path(&self) -> &str {
-        &self.path
-    }
-
-    /// Returns the change in a few words.
-    pub fn summary(&self) -> &str {
-        &self.summary
-    }
-
-    /// Returns the lines that the file gets or loses.
-    pub fn lines(&self) -> &[String] {
-        &self.lines
     }
 }
 

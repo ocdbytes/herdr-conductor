@@ -9,8 +9,10 @@ use crate::member::MemberIds;
 /// A pane that Herdr has now.
 #[derive(Debug, Clone, Copy)]
 pub struct LivePane<'a> {
-    pane_id: &'a PaneId,
-    terminal_id: &'a TerminalId,
+    /// The ID of the pane.
+    pub pane_id: &'a PaneId,
+    /// The ID of the terminal in the pane.
+    pub terminal_id: &'a TerminalId,
 }
 
 impl<'a> LivePane<'a> {
@@ -21,24 +23,16 @@ impl<'a> LivePane<'a> {
             terminal_id,
         }
     }
-
-    /// Returns the ID of the pane.
-    pub fn pane_id(&self) -> &'a PaneId {
-        self.pane_id
-    }
-
-    /// Returns the ID of the terminal in the pane.
-    pub fn terminal_id(&self) -> &'a TerminalId {
-        self.terminal_id
-    }
 }
 
 /// What Herdr has at one moment: every pane and every workspace of its
 /// session.
 #[derive(Debug, Clone, Copy)]
 pub struct Snapshot<'a> {
-    panes: &'a [LivePane<'a>],
-    workspaces: &'a [&'a HerdrWorkspaceId],
+    /// The panes.
+    pub panes: &'a [LivePane<'a>],
+    /// The workspaces of the Herdr session.
+    pub workspaces: &'a [&'a HerdrWorkspaceId],
 }
 
 impl<'a> Snapshot<'a> {
@@ -47,11 +41,6 @@ impl<'a> Snapshot<'a> {
     /// workspace that is not listed is closed.
     pub fn new(panes: &'a [LivePane<'a>], workspaces: &'a [&'a HerdrWorkspaceId]) -> Self {
         Self { panes, workspaces }
-    }
-
-    /// Returns the panes.
-    pub fn panes(&self) -> &'a [LivePane<'a>] {
-        self.panes
     }
 
     /// Tells whether Herdr has the workspace `workspace`.
@@ -116,25 +105,25 @@ pub fn locate(members: &[MemberIds], panes: &[LivePane<'_>]) -> Vec<MemberPaneSt
     let is_terminal_of_a_member = |terminal: &TerminalId| {
         members
             .iter()
-            .any(|member| member.terminal_id() == Some(terminal))
+            .any(|member| member.terminal_id.as_ref() == Some(terminal))
     };
 
     members
         .iter()
         .map(|member| {
-            if member.pane_id().is_none() && member.terminal_id().is_none() {
+            if member.pane_id.is_none() && member.terminal_id.is_none() {
                 return MemberPaneStatus::Unchanged;
             }
-            let found = pane_with_terminal(member.terminal_id()).or_else(|| {
+            let found = pane_with_terminal(member.terminal_id.as_ref()).or_else(|| {
                 panes.iter().position(|pane| {
-                    Some(pane.pane_id) == member.pane_id()
+                    Some(pane.pane_id) == member.pane_id.as_ref()
                         && !is_terminal_of_a_member(pane.terminal_id)
                 })
             });
             match found {
                 Some(index)
-                    if Some(panes[index].pane_id) == member.pane_id()
-                        && Some(panes[index].terminal_id) == member.terminal_id() =>
+                    if Some(panes[index].pane_id) == member.pane_id.as_ref()
+                        && Some(panes[index].terminal_id) == member.terminal_id.as_ref() =>
                 {
                     MemberPaneStatus::Unchanged
                 }

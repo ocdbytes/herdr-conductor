@@ -34,7 +34,7 @@ fn others(db: &TempDatabase, workspace: &str) -> Vec<(String, String)> {
         .same_folder_workspaces(&id(workspace))
         .unwrap()
         .iter()
-        .map(|other| (other.herdr_id().to_string(), other.label().to_owned()))
+        .map(|other| (other.herdr_id.to_string(), other.label.to_owned()))
         .collect()
 }
 

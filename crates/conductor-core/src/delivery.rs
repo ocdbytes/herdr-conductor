@@ -47,8 +47,10 @@ impl FromStr for Form {
 /// A member that an entry reached.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Recipient {
-    member: Member,
-    form: Form,
+    /// The member.
+    pub member: Member,
+    /// The largest form in which the entry reached the member.
+    pub form: Form,
 }
 
 impl Recipient {
@@ -56,16 +58,6 @@ impl Recipient {
     /// form in which it did.
     pub fn new(member: Member, form: Form) -> Self {
         Self { member, form }
-    }
-
-    /// Returns the member.
-    pub fn member(&self) -> &Member {
-        &self.member
-    }
-
-    /// Returns the largest form in which the entry reached the member.
-    pub fn form(&self) -> Form {
-        self.form
     }
 }
 

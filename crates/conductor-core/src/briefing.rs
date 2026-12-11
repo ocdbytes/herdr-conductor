@@ -11,10 +11,14 @@ use crate::member::Member;
 /// A bucket as one of its members finds it at the start of a session.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Briefing {
-    reader: Member,
-    bucket: String,
-    others: usize,
-    entries: Vec<Entry>,
+    /// The member that reads the briefing.
+    pub reader: Member,
+    /// The name of the bucket.
+    pub bucket: String,
+    /// The number of other members that have a pane.
+    pub others: usize,
+    /// The open entries of the bucket, in the order of a list.
+    pub entries: Vec<Entry>,
 }
 
 impl Briefing {
@@ -34,11 +38,6 @@ impl Briefing {
             others,
             entries,
         }
-    }
-
-    /// Returns the open entries of the bucket, in the order of a list.
-    pub fn entries(&self) -> &[Entry] {
-        &self.entries
     }
 
     /// Returns the text for the reader, and the number of leading entries

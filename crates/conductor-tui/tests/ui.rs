@@ -14,7 +14,7 @@ use conductor_core::turn::{Turn, TurnId};
 use conductor_core::workspace::{NewWorkspace, OpenWorkspace};
 use conductor_fixtures::db::{TempDatabase, add_member, two_buckets, write_finding};
 use conductor_fixtures::herdr::{Call, MockClient, pane, workspace_id};
-use conductor_herdr::{Agent, Workspace};
+use conductor_herdr::{Agent, Pane, Workspace};
 use conductor_tui::app::{App, Dialog};
 use conductor_tui::contents::Contents;
 use conductor_tui::toggle::TERMINAL_TITLE;
@@ -49,14 +49,40 @@ fn position(screen: &str, text: &str) -> usize {
 
 /// Returns an agent in `pane_id`. Its workspace is the part before the colon.
 fn agent(pane_id: &str, kind: &str, status: &str, session: &str) -> Agent {
-    Agent::new(
-        PaneId::new(pane_id).unwrap(),
-        TerminalId::new("term_1").unwrap(),
-        workspace_id(pane_id.split(':').next().unwrap()),
-        status,
-    )
-    .with_kind(kind)
-    .with_session_id(SessionId::new(session).unwrap())
+    Agent {
+        kind: Some(kind.to_owned()),
+        session_id: Some(SessionId::new(session).unwrap()),
+        ..Agent::new(
+            PaneId::new(pane_id).unwrap(),
+            TerminalId::new("term_1").unwrap(),
+            workspace_id(pane_id.split(':').next().unwrap()),
+            status,
+        )
+    }
+}
+
+/// Returns `agent` with the terminal title `title`.
+fn titled(agent: Agent, title: &str) -> Agent {
+    Agent {
+        title: Some(title.to_owned()),
+        ..agent
+    }
+}
+
+/// Returns `pane` with the working directory `cwd`.
+fn in_folder(pane: Pane, cwd: &str) -> Pane {
+    Pane {
+        cwd: Some(cwd.into()),
+        ..pane
+    }
+}
+
+/// Returns `workspace` with the Git worktree `path`.
+fn with_worktree(workspace: Workspace, path: &str) -> Workspace {
+    Workspace {
+        worktree_path: Some(path.into()),
+        ..workspace
+    }
 }
 
 /// Returns a member that joined 40 minutes before `NOW`. It has no terminal
@@ -247,8 +273,10 @@ fn workspace_with_an_archived_bucket_has_no_steps_of_the_set_up() {
         2,
         Timestamp::from_unix_millis(0),
     );
-    let contents = Contents::new(workspace_id("w1"), Vec::new(), Vec::new(), Vec::new())
-        .with_archived(vec![archived]);
+    let contents = Contents {
+        archived: vec![archived],
+        ..Contents::new(workspace_id("w1"), Vec::new(), Vec::new(), Vec::new())
+    };
 
     let screen = screen(&Ok(contents));
 
@@ -568,16 +596,18 @@ fn long_list_of_entries_keeps_the_cursor_in_view() {
 
 #[test]
 fn entry_is_shown_in_full_in_a_box() {
-    let decision = Entry::new(
-        EntryId::from_row_id(3),
-        EntryKind::Decision,
-        "parse() returns Result",
-        "fn parse(s: &str) -> Result<Ast, ParseError>\nIt never panics.",
-        vec!["src/parser/*".to_owned(), "docs/grammar.md".to_owned()],
-        Timestamp::from_unix_millis(88 * 60_000),
-    )
-    .with_reason("callers need the error position")
-    .with_author(member(Some("w1:p1"), AgentKind::Claude, "session"));
+    let decision = Entry {
+        reason: Some("callers need the error position".to_owned()),
+        author: Some(member(Some("w1:p1"), AgentKind::Claude, "session")),
+        ..Entry::new(
+            EntryId::from_row_id(3),
+            EntryKind::Decision,
+            "parse() returns Result",
+            "fn parse(s: &str) -> Result<Ast, ParseError>\nIt never panics.",
+            vec!["src/parser/*".to_owned(), "docs/grammar.md".to_owned()],
+            Timestamp::from_unix_millis(88 * 60_000),
+        )
+    };
     let contents = bucket_with(vec![decision]);
     let mut app = app_after(&contents, &[KeyCode::Enter, KeyCode::Enter]);
 
@@ -602,7 +632,10 @@ fn entry_is_shown_in_full_in_a_box() {
 
 #[test]
 fn doc_entry_is_shown_with_the_path_of_its_document() {
-    let doc = entry(2, EntryKind::Doc, "migration plan").with_doc_path("/repo/docs/plan.md");
+    let doc = Entry {
+        doc_path: Some("/repo/docs/plan.md".to_owned()),
+        ..entry(2, EntryKind::Doc, "migration plan")
+    };
     let contents = bucket_with(vec![doc]);
     let mut app = app_after(&contents, &[KeyCode::Enter, KeyCode::Enter]);
 
@@ -615,19 +648,16 @@ fn doc_entry_is_shown_with_the_path_of_its_document() {
 #[test]
 fn box_names_who_wrote_the_entry_and_how_long_ago() {
     let minutes = |minutes: i64| Timestamp::from_unix_millis(minutes * 60_000);
-    let written = |at, author: Option<Member>| {
-        let entry = Entry::new(
+    let written = |at, author: Option<Member>| Entry {
+        author,
+        ..Entry::new(
             EntryId::from_row_id(1),
             EntryKind::Finding,
             "t",
             "s",
             vec!["*".to_owned()],
             at,
-        );
-        match author {
-            Some(author) => entry.with_author(author),
-            None => entry,
-        }
+        )
     };
     // The tests draw at minute 100.
     let cases = [
@@ -770,7 +800,10 @@ fn bucket_with_turns(turns: Vec<Turn>) -> Result<Contents, String> {
         Vec::new(),
         vec![bucket(Some("w1"), Vec::new())],
     );
-    Ok(contents.with_turns(BucketId::from_row_id(1), turns))
+    Ok(Contents {
+        turns: Some((BucketId::from_row_id(1), turns)),
+        ..contents
+    })
 }
 
 #[test]
@@ -881,11 +914,17 @@ fn members_of_a_bucket_are_listed_on_their_own_screen() {
     // The pane of the second member is closed.
     let first = member(Some("w1:p1"), AgentKind::Claude, "session-one");
     let second = member(None, AgentKind::Codex, "session-two");
-    let written = entry(1, EntryKind::Finding, "tests need a flag").with_author(first.clone());
+    let written = Entry {
+        author: Some(first.clone()),
+        ..entry(1, EntryKind::Finding, "tests need a flag")
+    };
     let by_the_user = entry(2, EntryKind::Open, "who owns the retry policy?");
     let contents = Contents::new(
         workspace_id("w1"),
-        vec![agent("w1:p1", "claude", "working", "session-one").with_title("parser")],
+        vec![titled(
+            agent("w1:p1", "claude", "working", "session-one"),
+            "parser",
+        )],
         vec![pane("w1:p1", "term_1")],
         vec![bucket(Some("w1"), vec![first, second])],
     )
@@ -940,7 +979,10 @@ fn with_same_folder(others: &[(&str, &str)]) -> Result<Contents, String> {
         Vec::new(),
         vec![bucket(Some("w1"), Vec::new())],
     );
-    Ok(contents.with_same_folder(others))
+    Ok(Contents {
+        same_folder: others,
+        ..contents
+    })
 }
 
 #[test]
@@ -999,7 +1041,7 @@ fn workspaces_in_the_same_folder_are_read_from_the_database() {
     let contents = Contents::read(&herdr, db.database(), &workspace_id("w1"), None).unwrap();
 
     assert_eq!(
-        contents.same_folder(),
+        contents.same_folder,
         [OpenWorkspace::new(workspace_id("w2"), "my project")]
     );
 }
@@ -1023,7 +1065,10 @@ fn with_archived(archived: &[(&str, usize, i64)]) -> Result<Contents, String> {
         Vec::new(),
         vec![bucket(Some("w1"), Vec::new())],
     );
-    Ok(contents.with_archived(archived))
+    Ok(Contents {
+        archived,
+        ..contents
+    })
 }
 
 #[test]
@@ -1080,30 +1125,31 @@ fn archived_buckets_are_read_for_the_folder_of_the_workspace() {
         .unwrap();
     let names = |herdr: MockClient| -> Vec<String> {
         let contents = Contents::read(&herdr, db.database(), &open, None).unwrap();
-        let archived = contents.archived().iter();
-        archived.map(|bucket| bucket.name().to_owned()).collect()
+        let archived = contents.archived.iter();
+        archived.map(|bucket| bucket.name.to_owned()).collect()
     };
     let workspace = || Workspace::new(open.clone(), "my project");
     let herdr = |workspace: Workspace, cwd: &str| {
         MockClient::new()
             .with_workspace(workspace)
-            .with_pane(pane("w1:p1", "term_1").with_cwd(cwd))
+            .with_pane(in_folder(pane("w1:p1", "term_1"), cwd))
     };
 
     // Without a worktree, the folder is the working directory of a pane.
     assert_eq!(names(herdr(workspace(), "/repo")), ["old"]);
     assert!(names(herdr(workspace(), "/other")).is_empty());
-    let with_worktree = workspace().with_worktree_path("/repo");
-    assert_eq!(names(herdr(with_worktree, "/other")), ["old"]);
+    let worktree = with_worktree(workspace(), "/repo");
+    assert_eq!(names(herdr(worktree, "/other")), ["old"]);
     // The pane of the UI is in the folder of the plugin, so it does not
     // count.
-    let ui_pane = pane("w1:p1", "term_1")
-        .with_terminal_title(TERMINAL_TITLE)
-        .with_cwd("/repo");
+    let ui_pane = Pane {
+        terminal_title: Some(TERMINAL_TITLE.to_owned()),
+        ..in_folder(pane("w1:p1", "term_1"), "/repo")
+    };
     let ui_first = MockClient::new()
         .with_workspace(workspace())
         .with_pane(ui_pane)
-        .with_pane(pane("w1:p2", "term_1").with_cwd("/other"));
+        .with_pane(in_folder(pane("w1:p2", "term_1"), "/other"));
     assert!(names(ui_first).is_empty());
     // A workspace without a folder has no archived bucket.
     let no_folder = MockClient::new().with_workspace(workspace());
@@ -1153,13 +1199,13 @@ fn folder_of_the_workspace_is_that_of_its_worktree_or_else_of_a_pane() {
     let open = workspace_id("w1");
     let folder = |herdr: MockClient| {
         let contents = Contents::read(&herdr, db.database(), &open, None).unwrap();
-        contents.folder().map(Path::to_path_buf)
+        contents.folder.as_deref().map(Path::to_path_buf)
     };
     let workspace = || Workspace::new(open.clone(), "my project");
     let with_pane = |workspace: Workspace| {
         MockClient::new()
             .with_workspace(workspace)
-            .with_pane(pane("w1:p1", "term_1").with_cwd("/repo/sub"))
+            .with_pane(in_folder(pane("w1:p1", "term_1"), "/repo/sub"))
     };
 
     assert_eq!(
@@ -1167,7 +1213,7 @@ fn folder_of_the_workspace_is_that_of_its_worktree_or_else_of_a_pane() {
         Some(PathBuf::from("/repo/sub"))
     );
     assert_eq!(
-        folder(with_pane(workspace().with_worktree_path("/repo"))),
+        folder(with_pane(with_worktree(workspace(), "/repo"))),
         Some(PathBuf::from("/repo"))
     );
     assert_eq!(folder(MockClient::new().with_workspace(workspace())), None);
@@ -1248,8 +1294,8 @@ fn with_names(name: &str) -> Result<Contents, String> {
     Ok(Contents::new(
         workspace_id("w1"),
         vec![
-            agent("w1:p1", "claude", "working", "session-one").with_title(name),
-            agent("w1:p2", "codex", "idle", "session-two").with_title("codex"),
+            titled(agent("w1:p1", "claude", "working", "session-one"), name),
+            titled(agent("w1:p2", "codex", "idle", "session-two"), "codex"),
         ],
         vec![pane("w1:p1", "term_1"), pane("w1:p2", "term_1")],
         vec![bucket(
