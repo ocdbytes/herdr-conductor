@@ -222,8 +222,14 @@ impl OutputLimit {
     /// Returns the limit for the text that follows `text`.
     #[must_use]
     pub(crate) fn after(self, text: &str) -> Self {
+        self.less(self.size_of(text))
+    }
+
+    /// Returns the limit with `size` less room.
+    #[must_use]
+    pub(crate) fn less(self, size: usize) -> Self {
         Self {
-            max: self.room_after(text),
+            max: self.max.saturating_sub(size),
             ..self
         }
     }

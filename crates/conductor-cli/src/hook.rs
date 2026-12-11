@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use conductor_core::agent::{AgentKind, Harness};
 use conductor_core::entry::{Entry, EntryId};
-use conductor_core::hook::HookInputError;
+use conductor_core::hook::{HookInputError, ToolUse};
 use conductor_core::id::{PaneId, SessionId};
 use conductor_core::member::{Arrival, Caller, NewMember};
 use conductor_core::notice::Pending;
@@ -161,19 +161,43 @@ pub fn tool(
     now: Timestamp,
 ) -> Result<Option<String>, Error> {
     let tool_use = invocation.harness.tool_use(input)?;
-    // Before the first write: `start_context` offers the session-start text
-    // once, so an error after it would lose that text.
+    // Before the first write, so that an error here changes nothing.
     let program = invocation.program_word()?;
     let caller = Caller::new(Some(tool_use.session_id()), Some(invocation.pane))
         .with_subagent(tool_use.agent_id());
 
+    // A member that the user added in the pane has had no session start.
+    let started = database.start_context(&caller, now)?;
+    let answer = tool_answer(
+        &tool_use, &caller, started, &program, invocation, database, now,
+    );
+    if started && answer.is_err() {
+        // The session-start text was not given: the next call offers it.
+        // The first error is the one reported.
+        let _ = database.undo_start_context(&caller, now);
+    }
+    answer
+}
+
+/// Reads what the context of `caller` was not given yet, lets
+/// [`Pending::compose`] decide what to tell, and records what was given.
+/// `started` tells whether the context started at this call, which then
+/// gets the session-start text.
+fn tool_answer(
+    tool_use: &ToolUse,
+    caller: &Caller<'_>,
+    started: bool,
+    program: &str,
+    invocation: &Invocation<'_>,
+    database: &mut Database,
+    now: Timestamp,
+) -> Result<Option<String>, Error> {
     // Read what this context was not given yet.
     let mut pending = Pending::new();
-    // A member that the user added in the pane has had no session start.
-    if database.start_context(&caller, now)? {
-        pending = pending.with_briefing(database.briefing(&caller)?);
+    if started {
+        pending = pending.with_briefing(database.briefing(caller)?);
     }
-    pending = pending.with_news(database.unannounced_entries(&caller)?);
+    pending = pending.with_news(database.unannounced_entries(caller)?);
     for access in tool_use.accesses() {
         // A file can be new, so its folder decides the repository.
         if let Some(folder) = access.path().parent()
@@ -181,20 +205,20 @@ pub fn tool(
                 Repository::containing(folder, |folder| folder.join(Repository::GIT_ENTRY).exists())
                     .file(access.path())
         {
-            let covering = database.unread_entries(&caller, &file)?;
+            let covering = database.unread_entries(caller, &file)?;
             pending = pending.with_file(file, covering, access.is_change());
         }
     }
 
     // Decide what to tell.
     let limit = invocation.harness.hook_output_limit();
-    let Some(notice) = pending.compose(&program, limit) else {
+    let Some(notice) = pending.compose(program, limit) else {
         return Ok(None);
     };
 
     // Record what was given, and answer.
-    database.record(&caller, notice.titles(), Form::Title, now)?;
-    database.record(&caller, notice.entries(), Form::Pushed, now)?;
+    database.record(caller, notice.titles(), Form::Title, now)?;
+    database.record(caller, notice.entries(), Form::Pushed, now)?;
     Ok(Some(invocation.harness.tool_answer(&notice.answer())))
 }
 

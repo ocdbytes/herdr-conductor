@@ -412,6 +412,22 @@ fn new_settings_file_is_for_the_user_only_and_a_changed_one_keeps_its_permission
 }
 
 #[test]
+fn file_at_the_place_of_a_new_file_is_never_written_through() {
+    let home = Home::new();
+    home.write("other", "kept");
+    let new = format!(".claude/settings.json.conductor-new-{}", std::process::id());
+    std::os::unix::fs::symlink(home.path("other"), home.path(&new)).unwrap();
+
+    let applied = plan(Action::Install, None, &home.environment())
+        .unwrap()
+        .apply();
+
+    assert!(applied.is_err());
+    assert_eq!(home.read("other"), "kept");
+    assert_eq!(home.read(".claude/settings.json"), SETTINGS);
+}
+
+#[test]
 fn version_text_of_the_program_has_the_marker() {
     assert!(LONG_VERSION.ends_with(&format!("\n{PROGRAM_MARKER}")));
 }
@@ -711,6 +727,13 @@ fn refused_key_comes_with_keys_that_herdr_takes() {
         free_for("bad", &home.environment()),
         ["prefix+shift+c", "prefix+y", "prefix+u"]
     );
+    // The configuration as it is was checked once, then each of the 4 keys.
+    let checks = home
+        .read("bin/herdr.log")
+        .lines()
+        .filter(|line| *line == "config check")
+        .count();
+    assert_eq!(checks, 5);
     // Without Herdr no key can be checked, so none is offered.
     let lost = home
         .environment()

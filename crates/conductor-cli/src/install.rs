@@ -5,10 +5,10 @@
 use std::collections::HashMap;
 use std::env;
 use std::fmt::Write as _;
-use std::fs;
-use std::io;
+use std::fs::{self, OpenOptions};
+use std::io::{self, Write as _};
 use std::ops::Range;
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::{self, Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -294,18 +294,21 @@ fn plan_key(
                 };
                 return Ok(());
             }
+            // What Herdr reports for the configuration as it is: once, as
+            // every key that is checked is compared with it.
+            let known = herdr_problems(environment, &text);
             let mut refusal = herdr_action(&text, key)
                 .map_err(settings)?
                 .map(|action| format!("{key} is the key of Herdr for {action}."));
             let mut changed = text.clone();
             if refusal.is_none() {
                 changed = with_pane_key(&text, key).map_err(settings)?;
-                refusal = new_problem(environment, key, &text, &changed);
+                refusal = new_problem(environment, key, known.as_deref(), &changed);
             }
             if let Some(reason) = refusal {
                 plan.key = KeyState::Refused {
                     reason,
-                    free: free_keys(environment, &text, key),
+                    free: free_keys(environment, &text, known.as_deref(), key),
                 };
                 return Ok(());
             }
@@ -333,19 +336,17 @@ fn plan_key(
     Ok(())
 }
 
-/// Asks Herdr to check `before` and `after` as its configuration, and says
-/// why `key` cannot be added if only `after` has a problem. That Herdr
-/// cannot be run is a reason too: the key is then not checked.
+/// Asks Herdr to check `after` as its configuration, and says why `key`
+/// cannot be added if `after` has a problem that is not in `known`, what
+/// Herdr reported for the configuration before. That Herdr cannot be run is
+/// a reason too: the key is then not checked.
 fn new_problem(
     environment: &Environment,
     key: &PaneKey,
-    before: &str,
+    known: Option<&[String]>,
     after: &str,
 ) -> Option<String> {
-    let (Some(known), Some(found)) = (
-        herdr_problems(environment, before),
-        herdr_problems(environment, after),
-    ) else {
+    let (Some(known), Some(found)) = (known, herdr_problems(environment, after)) else {
         return Some(format!("Herdr could not be run to check {key}."));
     };
     let problem = found.into_iter().find(|problem| !known.contains(problem))?;
@@ -366,8 +367,14 @@ fn new_problem(
 }
 
 /// Returns up to [`FREE_KEYS`] keys that `text`, the configuration of Herdr,
-/// can bind to the pane in the place of `refused`.
-fn free_keys(environment: &Environment, text: &str, refused: &PaneKey) -> Vec<String> {
+/// can bind to the pane in the place of `refused`. `known` is what Herdr
+/// reported for `text`.
+fn free_keys(
+    environment: &Environment,
+    text: &str,
+    known: Option<&[String]>,
+    refused: &PaneKey,
+) -> Vec<String> {
     KEY_SUGGESTIONS
         .iter()
         .filter_map(|key| key.parse::<PaneKey>().ok())
@@ -375,7 +382,7 @@ fn free_keys(environment: &Environment, text: &str, refused: &PaneKey) -> Vec<St
         .filter(|key| matches!(herdr_action(text, key), Ok(None)))
         .filter(|key| {
             with_pane_key(text, key)
-                .is_ok_and(|changed| new_problem(environment, key, text, &changed).is_none())
+                .is_ok_and(|changed| new_problem(environment, key, known, &changed).is_none())
         })
         .take(FREE_KEYS)
         .map(|key| key.to_string())
@@ -769,11 +776,23 @@ pub fn colored(text: &str) -> String {
 /// The content is written to a new file that then takes the place of the
 /// old one, so a process that runs or reads the old file is not disturbed,
 /// and no half-written file is seen.
+///
+/// The new file is made with `mode`, so no other user can read it at any
+/// moment, and never through a file or a link that is already at its place
+/// ([`O_EXCL`][open]): its name can be guessed.
+///
+/// [open]: https://pubs.opengroup.org/onlinepubs/9799919799/functions/open.html
 fn replace(path: &Path, bytes: &[u8], mode: u32) -> io::Result<()> {
     let mut name = path.file_name().unwrap_or_default().to_os_string();
     name.push(format!(".conductor-new-{}", process::id()));
     let new = path.with_file_name(name);
-    let written = fs::write(&new, bytes)
+    let written = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(mode)
+        .open(&new)
+        .and_then(|mut file| file.write_all(bytes))
+        // The umask can take bits out of the mode of a new file.
         .and_then(|()| fs::set_permissions(&new, fs::Permissions::from_mode(mode)))
         .and_then(|()| fs::rename(&new, path));
     if written.is_err() {

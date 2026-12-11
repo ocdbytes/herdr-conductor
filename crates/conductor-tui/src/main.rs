@@ -16,7 +16,7 @@ use conductor_core::time::Timestamp;
 use conductor_db::{Database, session_database_path};
 use conductor_herdr::{Client, SocketClient};
 use conductor_tui::app::{App, Handled, NO_KEY};
-use conductor_tui::contents::{self, Contents};
+use conductor_tui::contents::Contents;
 use conductor_tui::{toggle, ui};
 use ratatui::DefaultTerminal;
 use ratatui::crossterm::event;
@@ -108,9 +108,10 @@ fn run(
             |_| launch_workspace.clone(),
             |pane| pane.workspace_id().clone(),
         );
-        // Asked again on every pass, because the user can rename a workspace.
-        let name = contents::workspace_name(client, &workspace);
         let contents = Contents::read(client, database, &workspace, app.bucket_with_turns());
+        let name = contents
+            .as_ref()
+            .map_or_else(|_| workspace.to_string(), |contents| contents.name.clone());
         let mut draw = |app: &mut App| {
             terminal
                 .draw(|frame| ui::draw(frame, &name, &contents, app, now()))

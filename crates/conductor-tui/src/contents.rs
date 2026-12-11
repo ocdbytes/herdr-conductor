@@ -22,6 +22,9 @@ const TURNS_SHOWN: usize = 200;
 #[derive(Debug)]
 pub struct Contents {
     workspace: HerdrWorkspaceId,
+    /// The name of the workspace that Herdr reports, or its ID if that name
+    /// is empty.
+    pub name: String,
     agents: Vec<Agent>,
     panes: Vec<Pane>,
     buckets: Vec<Bucket>,
@@ -59,6 +62,7 @@ impl Contents {
         buckets: Vec<Bucket>,
     ) -> Self {
         Self {
+            name: workspace.to_string(),
             workspace,
             agents,
             panes,
@@ -199,7 +203,13 @@ impl Contents {
             // No bucket is of a workspace without a folder.
             None => Vec::new(),
         };
+        // Asked again on every pass, because the user can rename a workspace.
+        let name = match info.label() {
+            "" => workspace.to_string(),
+            label => label.to_owned(),
+        };
         Ok(Self {
+            name,
             workspace: workspace.clone(),
             agents,
             panes,
@@ -271,13 +281,4 @@ pub(crate) fn first_cwd(panes: &[Pane]) -> Option<&Path> {
         .iter()
         .filter(|pane| pane.terminal_title() != Some(TERMINAL_TITLE))
         .find_map(Pane::cwd)
-}
-
-/// Returns the name to show for `workspace`: the name that Herdr reports, or
-/// the ID if Herdr cannot be asked or reports an empty name.
-pub fn workspace_name(client: &impl Client, workspace: &HerdrWorkspaceId) -> String {
-    match client.workspace_get(workspace) {
-        Ok(found) if !found.label().is_empty() => found.label().to_owned(),
-        _ => workspace.to_string(),
-    }
 }

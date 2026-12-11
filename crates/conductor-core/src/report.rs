@@ -154,6 +154,9 @@ impl BucketReport {
                 continue;
             }
             report.reachable += 1;
+            // ponytail: scans every delivery for each entry. Group the
+            // deliveries by entry first if a report of thousands of entries
+            // gets slow.
             let reached: Vec<&Delivered> = deliveries
                 .iter()
                 .filter(|delivery| {

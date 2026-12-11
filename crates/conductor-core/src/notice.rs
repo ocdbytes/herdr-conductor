@@ -1,5 +1,7 @@
 //! What an agent is told at a use of a tool, and the rules that decide it.
 
+use std::slice;
+
 use crate::briefing::{Briefing, append_title_lines};
 use crate::entry::{Entry, EntryId};
 use crate::hook::{OutputLimit, ToolAnswer};
@@ -75,26 +77,47 @@ impl Pending {
     ///
     /// `program` is the shell command that runs `herdr-conductor`. `limit` is the
     /// most text that the agent takes
-    /// ([`Harness::hook_output_limit`][limit]). The parts share it; the
-    /// first covering entry is given in full even if it does not fit.
+    /// ([`Harness::hook_output_limit`][limit]). The parts share it. The
+    /// first covering entry is given in full even if it does not fit, so
+    /// the other part leaves room for it.
     ///
     /// [limit]: crate::agent::Harness::hook_output_limit
     pub fn compose(&self, program: &str, limit: OutputLimit) -> Option<Notice> {
         let stops = self.changes_covered;
 
+        // The covering text always has its first entry, and a note if more
+        // are left out. An agent cuts what is past the limit, and the titles
+        // in the head are recorded as given: the head leaves room for those
+        // and for the line break that joins the parts.
+        let head_limit = match self.covering.first() {
+            Some(first) => {
+                let (least, _) =
+                    covering_text(&self.files, slice::from_ref(first), stops, program, limit);
+                let note = if self.covering.len() > 1 {
+                    NOTE_ROOM
+                } else {
+                    0
+                };
+                limit.less(limit.size_of(&least) + note + 1)
+            }
+            None => limit,
+        };
         let (mut head, mut titles) = (String::new(), Vec::new());
         if let Some(briefing) = &self.briefing {
-            let (text, listed) = briefing.text(program, limit);
+            let (text, listed) = briefing.text(program, head_limit);
             (head, titles) = (text, ids(&briefing.entries()[..listed]));
         } else if !stops && !self.news.is_empty() {
-            let (text, listed) = news_text(&self.news, program, limit);
+            let (text, listed) = news_text(&self.news, program, head_limit);
             (head, titles) = (text, ids(&self.news[..listed]));
         }
 
         let mut entries = Vec::new();
         let mut parts = vec![head];
         if !self.covering.is_empty() {
-            let room = limit.after(&parts[0]);
+            // Less the line break that joins the parts.
+            let room = limit
+                .after(&parts[0])
+                .less(usize::from(!parts[0].is_empty()));
             let (text, given) = covering_text(&self.files, &self.covering, stops, program, room);
             entries = ids(&self.covering[..given]);
             // What a stopped call depends on comes first.

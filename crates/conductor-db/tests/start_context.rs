@@ -57,3 +57,24 @@ fn side_context_and_an_agent_that_is_no_member_start_nothing() {
     // The conversation of the member can still start it.
     assert!(start(&mut db, "a", None, 50));
 }
+
+#[test]
+fn undone_start_is_made_again_at_the_next_call() {
+    let mut db = added();
+    let session = SessionId::new("a").unwrap();
+    let caller = Caller::new(Some(&session), None);
+    let undo = |db: &mut TempDatabase, started: i64| {
+        db.database_mut()
+            .undo_start_context(&caller, Timestamp::from_unix_millis(started))
+            .unwrap();
+    };
+
+    assert!(start(&mut db, "a", None, 30));
+    undo(&mut db, 30);
+    assert_eq!(db.rows(CONTEXT_AT).unwrap(), ["0"]);
+
+    assert!(start(&mut db, "a", None, 40));
+    // The undo of an older start leaves a later one.
+    undo(&mut db, 30);
+    assert_eq!(db.rows(CONTEXT_AT).unwrap(), ["40"]);
+}

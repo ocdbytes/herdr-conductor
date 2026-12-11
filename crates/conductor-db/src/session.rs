@@ -112,6 +112,30 @@ impl Database {
             Ok(true)
         })
     }
+
+    /// Undoes the start of the context of the member that `caller` is, made
+    /// by [`Database::start_context`] at `started`. A hook calls it when it
+    /// could not give the session-start text, so that its next call does.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`Error`] if SQLite reports one.
+    pub fn undo_start_context(
+        &mut self,
+        caller: &Caller<'_>,
+        started: Timestamp,
+    ) -> Result<(), Error> {
+        self.write(|transaction| {
+            if let Some(reader) = member_of(transaction, caller)? {
+                // Not after a later start: that one has given the text.
+                transaction.execute(
+                    "UPDATE member SET context_at = ?1 WHERE id = ?2 AND context_at = ?3",
+                    (NOT_STARTED, reader.member_id, started.as_unix_millis()),
+                )?;
+            }
+            Ok(())
+        })
+    }
 }
 
 /// What [`Database::start_session`] found and did.

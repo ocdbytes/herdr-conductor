@@ -82,7 +82,8 @@ Each start of a new conversation begins a new reading context. Entries that
 the agent read in an earlier conversation count as unread again.
 
 An agent that the user adds from the pane has had no session start as a
-member. It gets the same text at its first tool call instead.
+member. It gets the same text at its first tool call instead. If that call
+fails, the next one gives the text.
 
 ## 2. Writing an entry
 
@@ -149,7 +150,9 @@ The rules, from `conductor_core::notice::Pending::compose`:
   agent decides whether to fetch the full text with `get <id>`.
 - **File entries** arrive in full only when the agent touches a covered file.
 - **Size limit.** Each agent accepts a limited amount of hook text. Entries
-  that do not fit wait for the next call.
+  that do not fit wait for the next call. The first entry for the file always
+  fits: title lines make room for it, and a note counts the titles that are
+  left out.
 - **The author** does not get the entries it wrote in its current
   conversation.
 - **Matching.** A scope pattern covers the file it names and every file below

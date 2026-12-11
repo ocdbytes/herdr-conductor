@@ -16,7 +16,7 @@ use conductor_fixtures::db::{TempDatabase, add_member, two_buckets, write_findin
 use conductor_fixtures::herdr::{Call, MockClient, pane, workspace_id};
 use conductor_herdr::{Agent, Workspace};
 use conductor_tui::app::{App, Dialog};
-use conductor_tui::contents::{Contents, workspace_name};
+use conductor_tui::contents::Contents;
 use conductor_tui::toggle::TERMINAL_TITLE;
 use conductor_tui::ui::draw;
 use ratatui::Terminal;
@@ -319,21 +319,18 @@ fn contents_are_read_from_herdr_and_the_database() {
 }
 
 #[test]
-fn workspace_name_is_the_name_that_herdr_reports() {
+fn workspace_name_is_the_name_that_herdr_reports_or_else_the_id() {
+    let db = TempDatabase::new().unwrap();
     let workspace = workspace_id("w1");
-    let herdr = MockClient::new().with_workspace(Workspace::new(workspace.clone(), "my project"));
+    let name = |label: &str| {
+        let herdr = MockClient::new().with_workspace(Workspace::new(workspace.clone(), label));
+        Contents::read(&herdr, db.database(), &workspace, None)
+            .unwrap()
+            .name
+    };
 
-    assert_eq!(workspace_name(&herdr, &workspace), "my project");
-}
-
-#[test]
-fn workspace_name_is_the_id_when_herdr_has_no_name() {
-    let workspace = workspace_id("w1");
-
-    // Herdr does not know the workspace.
-    assert_eq!(workspace_name(&MockClient::new(), &workspace), "w1");
-    let herdr = MockClient::new().with_workspace(Workspace::new(workspace.clone(), ""));
-    assert_eq!(workspace_name(&herdr, &workspace), "w1");
+    assert_eq!(name("my project"), "my project");
+    assert_eq!(name(""), "w1");
 }
 
 /// Returns a bucket with ten members, which takes eleven lines.

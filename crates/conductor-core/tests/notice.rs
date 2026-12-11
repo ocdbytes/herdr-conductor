@@ -358,6 +358,34 @@ fn stopped_change_of_a_member_without_a_session_start_has_the_entries_first() {
     assert_eq!(ids(notice.entries()), [12]);
 }
 
+#[test]
+fn session_start_text_leaves_room_for_the_entries_of_a_stopped_change() {
+    // Alone, the titles of these entries fill more than the limit.
+    let all: Vec<Entry> = (1..=400)
+        .map(|id| for_all(id, &format!("note {id:03}")))
+        .collect();
+    let pending = Pending::new().with_briefing(Some(briefing(all))).with_file(
+        lexer(),
+        vec![decision(), finding(2, 400)],
+        true,
+    );
+
+    let notice = pending.compose(PROGRAM, LIMIT).unwrap();
+
+    let text = text(&notice);
+    let size = text.encode_utf16().count();
+    assert!(size <= LIMIT.max(), "{size}");
+    // Only the titles in the text are recorded as given.
+    let listed = notice.titles().len();
+    assert!(listed > 0 && listed < 400, "{listed} listed");
+    assert!(
+        text.contains(&format!("({} more are not listed here;", 400 - listed)),
+        "{text}"
+    );
+    assert!(text.contains(ENTRY_12), "{text}");
+    assert_eq!(ids(notice.entries()), [12]);
+}
+
 // A tool that works on several files.
 
 #[test]
